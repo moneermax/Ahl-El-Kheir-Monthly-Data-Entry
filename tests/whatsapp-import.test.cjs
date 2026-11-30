@@ -1222,16 +1222,16 @@ assert.equal(departureFixtureRecords[14].reason, 'اعتذرت لفترة وح �
 
 // Compact tree-cancellation header with numbered sponsors and a shared day/month date.
 const compactTreeCancellation = parser.splitDepartures(`الغاءكفاله شجره❌\\
-1.سجود الحافظ القاسم
-2000
-آخر دفعيه أكتوبر
-السبب مافي رد
-داخله قروب
-2.سماح عبد الحكم عكود
-2000
-السبب مافي رد
-داخله قروب
-بتاريخ 30نوفمبر`, '2026-11-30');
+1.سجود الحافظ القاسم \\
+2000\\
+آخر دفعيه أكتوبر \\
+السبب مافي رد\\
+داخله قروب \\
+2.سماح عبد الحكم عكود \\
+2000\\
+السبب مافي رد \\
+داخله قروب \\
+بتاريخ 30نوفمبر, '2026-11-30');
 assert.equal(compactTreeCancellation.length, 2, 'compact tree cancellation header produces exactly two records');
 assert.deepEqual(Array.from(compactTreeCancellation, record => record.sponsor), ['سجود الحافظ القاسم', 'سماح عبد الحكم عكود']);
 assert.ok(compactTreeCancellation.every(record => record.type === 'tree'), 'both records inherit the tree file type from the compact header');
