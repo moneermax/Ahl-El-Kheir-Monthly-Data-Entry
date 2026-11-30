@@ -1221,7 +1221,7 @@ assert.equal(departureFixtureRecords[14].reason, 'اعتذرت لفترة وح �
 
 
 // Compact tree-cancellation header with numbered sponsors and a shared day/month date.
-const compactTreeCancellation = parser.splitDepartures(`الغاءكفاله شجره❌
+const compactTreeCancellation = parser.splitDepartures(`الغاءكفاله شجره❌\\
 1.سجود الحافظ القاسم
 2000
 آخر دفعيه أكتوبر
