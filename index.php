@@ -78,44 +78,25 @@ unset($_SESSION['mde_flash']);
         .totals-field{width:170px}.totals-actual{min-width:190px}
         .totals-status{flex:1 1 220px;font-size:.8rem;color:#2f7a52}.totals-status.is-bad{color:#c0392b;font-weight:700}
     
-        /* Departure page keeps the entry register's visual language, but never scrolls sideways. */
-        .departure-register-wrap{overflow:visible}
+        /* Independent departure review cards: compact on desktop and stacked on phones. */
         [data-whatsapp-import][data-profile="departure"]{border-color:#e4c3c8!important}
         [data-whatsapp-import][data-profile="departure"] .btn-success{background:#9b3447;border-color:#9b3447}
         [data-whatsapp-import][data-profile="departure"] .btn-outline-success{color:#9b3447;border-color:#9b3447}
         [data-whatsapp-import][data-profile="departure"] .btn-outline-success:hover{color:#fff;background:#9b3447}
-        .departure-register th,.departure-register td{overflow-wrap:anywhere;word-break:normal}
-        .departure-register .form-control,.departure-register .form-select{width:100%;min-width:0;font-size:.76rem}
-        .departure-mode-bar,.departure-submit-bar{background:#fbf0f1;border-color:#e4c3c8}
-        .departure-mode-bar{border-inline-start:4px solid #9b3447}
-        .departure-submit-bar{border-inline-start:4px solid #9b3447}
-        .departure-submit-bar .btn-danger{background:#9b3447;border-color:#9b3447}
-        .departure-submit-bar .btn-danger:hover{background:#7e2939;border-color:#7e2939}
-        .departure-batch-table{border-color:#e4c3c8}
-        .departure-batch-table thead th{background:#f2dfe2;color:#51232d;white-space:normal}
-        .departure-batch-table td{overflow-wrap:anywhere;min-width:0}
-        .departure-batch-wrap{overflow:visible}
-        @media(max-width:1199.98px){
-          #departureRegister,#departureRegister tbody{display:block;width:100%}
-          #departureRegister thead{display:none}
-          #departureRegister tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;padding:.65rem;background:#fff}
-          #departureRegister td{display:flex;flex-direction:column;min-width:0;padding:.45rem;border:1px solid #e1d5d7;border-radius:.35rem;background:#fff}
-          #departureRegister td::before{content:attr(data-label);display:block;margin-bottom:.25rem;color:#713441;font-size:.7rem;font-weight:700}
-          #departureRegister td.seq-cell{grid-column:1/-1;display:block;padding:.2rem .4rem;border:0;background:#fbf0f1;color:#713441}
-          #departureRegister td.seq-cell::before{display:none}
-          #departureRegister td.sponsor-span-cell:last-child{grid-column:1/-1}
-          #departureRegister .form-control,#departureRegister .form-select{min-width:0;max-width:100%;font-size:.78rem}
-          #departureRegister input[type=date],#departureRegister input[type=month]{font-size:.72rem}
-          #departureBatchPanel .table-responsive{overflow:visible}
-          .departure-batch-table,.departure-batch-table tbody{display:block;width:100%}
-          .departure-batch-table thead{display:none}
-          .departure-batch-table tbody{display:grid;gap:.75rem}
-          .departure-batch-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;padding:.65rem;border:1px solid #e4c3c8;border-inline-start:4px solid #9b3447;border-radius:.5rem;background:#fff}
-          .departure-batch-table td{display:flex;flex-direction:column;min-width:0;padding:.35rem;border:0}
-          .departure-batch-table td::before{content:attr(data-label);display:block;margin-bottom:.2rem;color:#713441;font-size:.7rem;font-weight:700}
-          .departure-batch-table td:first-child,.departure-batch-table td:last-child,.departure-batch-table td:nth-child(2),.departure-batch-table td:nth-child(11){grid-column:1/-1}
-          .departure-batch-table td .form-control{min-width:0;width:100%}
-        }
+        #departureForm .btn-danger{background:#9b3447;border-color:#9b3447}
+        #departureForm .btn-danger:hover{background:#7e2939;border-color:#7e2939}
+        .departure-review-list{display:grid;gap:.85rem}
+        .departure-review-card{min-width:0;border:1px solid #e4c3c8;border-inline-start:4px solid #9b3447;border-radius:.55rem;background:#fff;padding:.75rem}
+        .departure-card-heading{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.65rem;color:#713441}
+        .departure-card-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.65rem}
+        .departure-field{min-width:0}
+        .departure-field.span-2{grid-column:span 2}
+        .departure-field .form-control,.departure-field .form-select{width:100%;min-width:0;font-size:.82rem}
+        .departure-field textarea{resize:vertical}
+        .departure-source-review{border-top:1px solid #f0dfe2;padding-top:.5rem}
+        .departure-source-review pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;background:#faf6f6;padding:.5rem;border-radius:.35rem}
+        @media(max-width:991.98px){.departure-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:575.98px){.departure-card-grid{grid-template-columns:minmax(0,1fr)}.departure-field.span-2{grid-column:auto}.departure-review-card{padding:.6rem}}
 </style>
 </head>
 <body>
