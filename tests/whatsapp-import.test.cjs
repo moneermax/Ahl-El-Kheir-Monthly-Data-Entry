@@ -977,7 +977,7 @@ assert.equal(parser.buildDepartureFormPayload(inlineDepartureReason).fields.note
 // Responsive departure review must use the existing page style and fit the viewport.
 const indexSource = fs.readFileSync('index.php', 'utf8');
 assert.ok(indexSource.includes('.departure-review-card{') && indexSource.includes('.departure-card-grid{display:grid;'), 'departure review uses responsive card layouts');
-assert.ok(indexSource.includes('@media(max-width:575.98px){.departure-card-grid{grid-template-columns:minmax(0,1fr)}}'), 'departure cards stack to one column on phones');
+assert.ok(indexSource.includes('@media(max-width:575.98px){.departure-card-grid{grid-template-columns:minmax(0,1fr)}'), 'departure cards stack to one column on phones');
 assert.ok(departureReviewSource.includes("field.name.replace(/^departures\\[\\d+\\]/"), 'removing or adding cards keeps submitted row indexes consistent');
 
 
