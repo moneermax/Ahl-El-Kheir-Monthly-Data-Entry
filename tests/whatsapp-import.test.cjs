@@ -977,7 +977,7 @@ assert.equal(parser.buildDepartureFormPayload(inlineDepartureReason).fields.note
 // Departure review is a compact spreadsheet-style table with horizontal overflow on narrow screens.
 const indexSource = fs.readFileSync('index.php', 'utf8');
 assert.ok(departurePageSource.includes('<table class="departure-sheet">') && departurePageSource.includes('<tbody id="departureBatchRows">'), 'departure review renders one editable table row per record');
-assert.ok(indexSource.includes('.departure-sheet{width:100%;min-width:1500px;') && indexSource.includes('.departure-sheet th,.departure-sheet td{border:1px solid'), 'departure table uses compact spreadsheet cells');
+assert.ok(indexSource.includes('.departure-sheet{width:100%;min-width:0;') && indexSource.includes('.departure-sheet th,.departure-sheet td{border:1px solid'), 'departure table uses compact spreadsheet cells');
 assert.ok(indexSource.includes('.departure-sheet .form-control,.departure-sheet .form-select{') && indexSource.includes('.departure-sheet-wrap{width:100%;overflow-x:auto;'), 'departure table keeps tight inputs and scrolls horizontally instead of stacking cards');
 assert.ok(departureReviewSource.includes("field.name.replace(/^departures\\[\\d+\\]/"), 'removing or adding table rows keeps submitted row indexes consistent');
 
