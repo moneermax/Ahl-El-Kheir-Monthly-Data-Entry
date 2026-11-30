@@ -68,10 +68,10 @@ function departureFileHeading(line){
 }
 function departureNoteLine(line){return /^(?:ماموجوده?\s+في\s+القروب|ما?موجوده?\s+ف\s+القروب|ما?\s*داخل\s+قروب(?:\s+.*)?|غير\s+متاح|داخل\s+قروب\s+الشجره(?:\s+.*)?|طلعت\s+من\s+القروب|طلعت\s+بدون\s+عجز(?:\s+.*)?|تم(?:ت)?\s+ازالتها?\s+من\s+القروب(?:\s+.*)?|مسدده\s+(?:الى|الي)\s+شهر.*|طلب\s+الالغاء.*)$/u.test(norm(line));}
 function departureNameLine(line){
- if(departureNoteLine(line))return'';
+ if(departureNoteLine(line)||departureReasonLine(line))return'';
  const cleanLine=clean(stripEmoji(line).replace(/^\s*[0-9٠-٩۰-۹]+\s*[/／•.)_-]\s*/u,''));
  if(!looksName(cleanLine)||departureHeader(cleanLine))return'';
- if(/^(?:ملف|عدد|قيمة|مبلغ|الكفاله|الكفالة|كفاله|كفالة|الخدمات|خدمات|اخر سداد|آخر سداد|بتاريخ|تاريخ|سبب|ملاحظات|عن طريق|بواسطه|مشرف)/u.test(norm(cleanLine)))return'';
+ if(/^(?:ملف|عدد|قيمة|مبلغ|الكفاله|الكفالة|كفاله|كفالة|الخدمات|خدمات|اخر سداد|آخر سداد|بتاريخ|تاريخ|سبب|ملاحظات|عن طريق|بواسطه|(?:ال)?مشرف)/u.test(norm(cleanLine)))return'';
  return cleanLine;
 }
 function sharedDepartureDate(raw,contextDate){
