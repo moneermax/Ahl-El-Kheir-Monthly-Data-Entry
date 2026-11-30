@@ -179,11 +179,11 @@ function departureReasonLine(line){
  return /^(?:طلعت\s+بعجز|طلعت\s+بدون\s+عجز|اعتذر(?:ت)?(?:\s+.*)?|تأخر\s+السداد|تاخر\s+السداد|عدم\s+السداد|اختفاء(?:ها)?\s+وعدم\s+الرد|طلب\s+الالغاء)/u.test(n);
 }
 function departureReason(t){
- const explicit=value(t,L.reason);
+ const explicit=value(t,L.reason).replace(/^[()（）\s]+|[()（）\s]+$/gu,'').trim();
  if(explicit)return explicit;
  for(const raw of String(t??'').split(/\r?\n/)){
   const line=clean(raw);
-  if(departureReasonLine(line))return line;
+  if(departureReasonLine(line))return line.replace(/^[()（）\s]+|[()（）\s]+$/gu,'').trim();
  }
  return '';
 }
@@ -193,8 +193,9 @@ function departureResidualNotes(t){
   if(departureHeader(line)||departureFileHeading(line)!==null)return false;
   if(/^\s*[0-9٠-٩۰-۹]{1,3}\s*[•.)/_-]/u.test(line))return false;
   if(!sponsorRemoved&&departureNameLine(line)){sponsorRemoved=true;return false;}
+  if(parseDate(line,'2026-01-01'))return false;
   const reasonMatch=line.match(/(?:^|\s)(?:سبب\s+المغادرة|سبب\s+الانسحاب|السبب)\s*[:=：-]?\s*(.*)$/u);
-  if(reasonMatch){const before=line.slice(0,reasonMatch.index).trim();return before||false;}
+  if(reasonMatch){const before=line.slice(0,reasonMatch.index).replace(/^[()（）\s]+|[()（）\s]+$/gu,'').trim();return before||false;}
   if(departureReasonLine(line))return false;
   const n=norm(line);
   if(ALL.some(label=>n.startsWith(norm(label)))||/^\d[\d,،٬. ]*\s*خدمات/u.test(n)||/^[\d٠-٩۰-۹][\d٠-٩۰-۹.,،٬ ]*\s*\/\s*[\d٠-٩۰-۹.,،٬ ]+$/u.test(line)||/^طلب\s+الالغاء/u.test(n))return false;
