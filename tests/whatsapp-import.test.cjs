@@ -664,7 +664,7 @@ assert.deepEqual(Array.from(octoberDepartures, r => r.sponsorship), ['62000','20
 assert.deepEqual(Array.from(octoberDepartures, r => r.services), ['8000','2000','2000','8000','3000','12000']);
 assert.deepEqual(Array.from(octoberDepartures, r => r.lastPaid), ['2026-08','2026-08','2026-08','','2026-09','']);
 assert.ok(octoberDepartures[0].notes.includes('ماموجودة في القروب'));
-assert.ok(octoberDepartures[3].notes.includes('طلعت بدون عجز'));
+assert.equal(octoberDepartures[3].reason, 'طلعت بدون عجز', 'status phrases now populate the separate reason field');
 assert.ok(octoberDepartures[3].notes.includes('طلعت من القروب'));
 assert.ok(octoberDepartures[5].notes.includes('مسددة إلى شهر ديسمبر'));
 assert.ok(octoberDepartures.every(r => !r.sponsor.includes('قائمة إلغاء')));
