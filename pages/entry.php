@@ -300,9 +300,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $lastSavedSponsorName = $pdo->query(
-    'SELECT sponsor_name
-     FROM mde_sponsors
-     ORDER BY id DESC
+    'SELECT sp.sponsor_name
+     FROM mde_monthly_sponsorship_entries me
+     INNER JOIN mde_sponsors sp ON sp.id = me.sponsor_id
+     ORDER BY me.id DESC
      LIMIT 1'
 )->fetchColumn();
 ?>
