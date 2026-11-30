@@ -56,7 +56,8 @@ function entry(t,i,c){const fs=families(t),methods=values(t,L.entered),contact=v
 
 function departureHeader(line){
  const n=norm(line).replace(/[⛔*_]/gu,'').trim();
- return !n||/^(?:قائمه\s+)?الغاء\s+(?:الكفاله|كفاله)(?:\s+.*)?$/u.test(n)||/^(?:قائمه\s+)?كفلاء\s+(?:طلعو|خرجوا|غادروا)(?:\s+.*)?$/u.test(n)||/^(?:لسته|قائمه)\s+(?:مغادره|الغاء)(?:\s+.*)?$/u.test(n)||/^(?:السلام عليكم|السلام عليكم ورحمه الله وبركاته)$/u.test(n)||/^قائمه\s+الغاء\s+.+$/u.test(n);
+ const compact=n.replace(/[\s❌✖️]/gu,'');
+ return !n||/^(?:قائمه\s+)?الغاء\s*(?:الكفاله|كفاله)(?:\s+.*)?$/u.test(n)||/^(?:قائمه)?الغاء(?:الكفاله|كفاله)(?:الشجره|شجره)?$/u.test(compact)||/^(?:قائمه\s+)?كفلاء\s+(?:طلعو|خرجوا|غادروا)(?:\s+.*)?$/u.test(n)||/^(?:لسته|قائمه)\s+(?:مغادره|الغاء)(?:\s+.*)?$/u.test(n)||/^(?:السلام عليكم|السلام عليكم ورحمه الله وبركاته)$/u.test(n)||/^قائمه\s+الغاء\s+.+$/u.test(n);
 }
 function departureFileHeading(line){
  const n=norm(line);
@@ -126,7 +127,7 @@ function splitDepartures(raw,contextDate){
    currentFile=heading;currentTree=heading==='🌳';
    continue;
   }
-  if(departureHeader(line)){if(currentLines.length)flush();continue;}
+  if(departureHeader(line)){if(currentLines.length)flush();if(/(?:الشجره|شجره)/u.test(norm(line))){currentFile='🌳';currentTree=true;}continue;}
   const numbered=line.match(numberedPattern);
   if(numbered&&departureNameLine(numbered[1])){flush();currentLines=[stripListNumber(line)];blankSinceContent=false;continue;}
   if(currentTree&&departureNameLine(line)){if(currentLines.length)flush();currentLines=[line];blankSinceContent=false;continue;}
