@@ -77,27 +77,33 @@ unset($_SESSION['mde_flash']);
         [data-whatsapp-import][data-profile="departure"] .btn-outline-success:hover{color:#fff;background:#9b3447}
         #departureForm .btn-danger{background:#9b3447;border-color:#9b3447}
         #departureForm .btn-danger:hover{background:#7e2939;border-color:#7e2939}
-        .departure-sheet-wrap{width:100%;overflow-x:auto;border:1px solid #e2cbd0;border-radius:.35rem;background:#fff}
-        .departure-sheet{width:100%;min-width:1500px;table-layout:fixed;border-collapse:collapse;margin:0;font-size:.76rem}
-        .departure-sheet th,.departure-sheet td{border:1px solid #eadde0;padding:.2rem;vertical-align:middle}
-        .departure-sheet th{background:#f7edef;color:#63323c;text-align:center;white-space:nowrap;font-size:.72rem;font-weight:700;padding:.35rem .2rem}
+        .departure-sheet-wrap{width:100%;overflow:visible;border:1px solid #e2cbd0;border-radius:.35rem;background:#fff}
+        .departure-sheet{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;margin:0;font-size:.72rem}
+        .departure-sheet th,.departure-sheet td{border:1px solid #eadde0;padding:.22rem;vertical-align:middle;overflow-wrap:anywhere}
+        .departure-sheet th{background:#f7edef;color:#63323c;text-align:center;white-space:normal;font-size:.7rem;font-weight:700;padding:.38rem .12rem;line-height:1.2}
         .departure-sheet td{background:#fff}
+        .departure-sheet tbody tr.departure-review-row{height:48px}
         .departure-sheet tbody tr.departure-review-row:nth-child(even) td{background:#fffafb}
         .departure-sheet tbody tr.departure-review-row:hover td{background:#fff4f6}
-        .departure-sheet .form-control,.departure-sheet .form-select{width:100%;min-width:0;min-height:29px;height:29px;padding:.12rem .25rem;font-family:inherit;font-size:.73rem;line-height:1.25;border-radius:.2rem}
+        .departure-sheet .form-control,.departure-sheet .form-select{display:block;width:100%;min-width:0;min-height:38px;height:38px;padding:.2rem .22rem;font-family:inherit;font-size:.7rem;line-height:1.25;border-radius:.2rem}
         .departure-sheet input[type=number]{text-align:center;font-variant-numeric:tabular-nums}
-        .departure-sheet .col-number{width:34px}.departure-sheet .col-name{width:175px}.departure-sheet .col-file{width:82px}
-        .departure-sheet th:nth-child(4){width:125px}.departure-sheet th:nth-child(5){width:105px}
-        .departure-sheet th:nth-child(6){width:62px}.departure-sheet th:nth-child(7),.departure-sheet th:nth-child(8){width:95px}
-        .departure-sheet th:nth-child(9),.departure-sheet th:nth-child(10){width:125px}
-        .departure-sheet .col-text{width:160px}.departure-sheet .col-action{width:48px}
-        .departure-sheet .departure-text-cell input{min-width:145px}
+        .departure-sheet .col-number{width:3%}.departure-sheet .col-name{width:12%}.departure-sheet .col-file{width:6%}
+        .departure-sheet th:nth-child(4){width:8%}.departure-sheet th:nth-child(5){width:7%}
+        .departure-sheet th:nth-child(6){width:5%}.departure-sheet th:nth-child(7){width:6%}.departure-sheet th:nth-child(8){width:6%}
+        .departure-sheet th:nth-child(9){width:8%}.departure-sheet th:nth-child(10){width:8%}
+        .departure-sheet .col-text{width:10%}.departure-sheet .col-action{width:3%}
+        .departure-sheet .departure-text-cell input{min-width:0}
         .departure-sheet .departure-action-cell{text-align:center}
-        .departure-sheet .departure-action-cell .btn{width:25px;height:25px;padding:0;line-height:1;border-radius:.2rem}
+        .departure-sheet .departure-action-cell .btn{width:27px;height:30px;padding:0;line-height:1;border-radius:.2rem}
         .departure-sheet .departure-row-number{text-align:center;color:#7d4650;font-weight:700}
-        .departure-source-row td{background:#fff8e9!important;padding:.3rem .5rem!important}
+        .departure-source-row td{background:#fff8e9!important;padding:.35rem .5rem!important}
         .departure-source-row pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:.25rem 0;background:#fff;padding:.35rem;border-radius:.25rem}
-        @media(max-width:767.98px){.departure-sheet{min-width:1450px}.departure-sheet-wrap{border-radius:.25rem}}
+        @media(max-width:767.98px){
+          .departure-sheet{font-size:.64rem}
+          .departure-sheet th{font-size:.62rem;padding:.3rem .08rem}
+          .departure-sheet .form-control,.departure-sheet .form-select{font-size:.62rem;padding:.15rem .1rem;min-height:36px;height:36px}
+          .departure-sheet .col-name{width:13%}.departure-sheet .col-text{width:9%}
+        }
 </style>
 </head>
 <body>
