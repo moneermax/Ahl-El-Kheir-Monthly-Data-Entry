@@ -106,7 +106,7 @@ function splitDepartures(raw,contextDate){
     const amount=body.match(/(?:^|\n)\s*([\d٠-٩۰-۹][\d٠-٩۰-۹.,،٬ ]*)\s*(?:جنيه)?\s*(?:$|\n)/u);
     if(amount){record.sponsorship=num(amount[1]);record.notes=String(record.notes||'').split(' | ').filter(note=>note!==amount[1].trim()).join(' | ');record.unrecognizedLines=(record.unrecognizedLines||[]).filter(line=>line!==amount[1].trim());record.warnings=(record.warnings||[]).filter(w=>!w.startsWith('أسطر غير مصنفة'));}
    }
-   record.warnings=(record.warnings||[]).filter(w=>!w.startsWith('عدد الأيتام غير واضح'));
+   record.warnings=(record.warnings||[]).filter(w=>!w.startsWith('عدد الأيتام غير واضح')&&!(record.sponsorship!==''&&w.startsWith('قيمة الكفالة غير واضحة')));
   }
   records.push(record);currentLines=[];
  };
