@@ -100,7 +100,7 @@ function splitDepartures(raw,contextDate){
   const body=currentLines.join('\n').trim();if(!body)return;
   const record=departure(body,records.length,effectiveContextDate);
   if(!record.file)record.file=currentFile;
-  if(currentTree||currentFile==='🌳'){
+  if(currentTree||currentFile==='🌳'||record.type==='tree'){
    record.type='tree';
    if(record.sponsorship===''){
     const amount=body.match(/(?:^|\n)\s*([\d٠-٩۰-۹][\d٠-٩۰-۹.,،٬ ]*)\s*(?:جنيه)?\s*(?:$|\n)/u);
