@@ -7,6 +7,12 @@ $error = '';
 $oldRows = $_POST['departures'] ?? [];
 if (!is_array($oldRows) || !$oldRows) $oldRows = [[]];
 
+function mde_departure_text_length(string $value): int
+{
+    $length = preg_match_all('/./us', $value, $matches);
+    return $length === false ? PHP_INT_MAX : $length;
+}
+
 function mde_departure_render_card(int $index, array $row, array $enteredOptions, array $supervisorOptions): void
 {
     $prefix = 'departures[' . $index . ']';
@@ -117,13 +123,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
 
-        $prepared = [];
+        $savedCount = 0;
         foreach ($rows as $index => $row) {
             $rowNo = (int) $index + 1;
             if (!is_array($row)) throw new InvalidArgumentException("السجل رقم {$rowNo}: بيانات غير صالحة.");
 
             $name = trim((string) ($row['sponsor_name'] ?? ''));
-            if ($name === '' || mb_strlen($name) > 255) throw new InvalidArgumentException("السجل رقم {$rowNo}: اسم الكفيل مطلوب وبحد أقصى 255 حرفاً.");
+            if ($name === '' || mde_departure_text_length($name) > 255) throw new InvalidArgumentException("السجل رقم {$rowNo}: اسم الكفيل مطلوب وبحد أقصى 255 حرفاً.");
 
             $date = trim((string) ($row['departure_date'] ?? ''));
             $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
@@ -158,23 +164,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $supervisor = trim((string) ($row['supervisor_name'] ?? '')) ?: null;
             $reason = trim((string) ($row['reason'] ?? '')) ?: null;
             $notes = trim((string) ($row['notes'] ?? '')) ?: null;
-            if ($reason !== null && mb_strlen($reason) > 500) throw new InvalidArgumentException("السجل رقم {$rowNo}: سبب المغادرة يتجاوز 500 حرف.");
+            if ($reason !== null && mde_departure_text_length($reason) > 500) throw new InvalidArgumentException("السجل رقم {$rowNo}: سبب المغادرة يتجاوز 500 حرف.");
 
             $values = [$name, $file, $date, $lastPaid, $count, $amount, $services, $entered, $supervisor, $reason, $notes];
             $duplicate->execute([$name, $date, $file, $lastPaid, $count, $amount, $services, $entered, $supervisor, $reason, $notes]);
             if ($duplicate->fetchColumn()) throw new InvalidArgumentException("السجل رقم {$rowNo}: يوجد سجل مطابق بالكامل بالاسم والتاريخ والبيانات نفسها.");
 
-            foreach ($prepared as $previous) {
-                if (array_map(static fn($v) => $v === null ? null : (string) $v, $previous) === array_map(static fn($v) => $v === null ? null : (string) $v, $values)) {
-                    throw new InvalidArgumentException("السجل رقم {$rowNo}: يتكرر داخل الدفعة سجل مطابق بالكامل.");
-                }
-            }
-            $prepared[] = $values;
+            $insert->execute($values);
+            $savedCount++;
         }
 
-        foreach ($prepared as $values) $insert->execute($values);
         $pdo->commit();
-        mde_flash('success', 'تم حفظ ' . count($prepared) . ' سجلات مغادرة مستقلة.');
+        mde_flash('success', 'تم حفظ ' . $savedCount . ' سجلات مغادرة مستقلة.');
         mde_redirect('departures');
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) $pdo->rollBack();
