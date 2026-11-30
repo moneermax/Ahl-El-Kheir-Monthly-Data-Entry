@@ -196,8 +196,8 @@ function departureResidualNotes(t){
   if(/^\s*[0-9٠-٩۰-۹]{1,3}\s*[•.)/_-]/u.test(line))return false;
   if(!sponsorRemoved&&departureNameLine(line)){sponsorRemoved=true;return false;}
   if(parseDate(line,'2026-01-01'))return false;
-  const reasonMatch=line.match(/(?:^|\s)(?:سبب\s+المغادرة|سبب\s+الانسحاب|السبب)\s*[:=：-]?\s*(.*)$/u);
-  if(reasonMatch){const before=line.slice(0,reasonMatch.index).replace(/^[()（）\s]+|[()（）\s]+$/gu,'').trim();return before||false;}
+  const reasonMatch=line.match(/^(.*?)(?:\s+)(?:سبب\s+المغادرة|سبب\s+الانسحاب|السبب)\s*[:=：-]?\s*(.*)$/u);
+  if(reasonMatch){const before=reasonMatch[1].replace(/^[()（）\s]+|[()（）\s]+$/gu,'').trim();return before||false;}
   const statusWithPayment=line.match(/^(طلعت\s+بدون\s+عجز)\s+(مسددة\s+(?:إلى|الى|الي)\s+شهر.*)$/u);
   if(statusWithPayment)return statusWithPayment[2];
   if(departureReasonLine(line))return false;
