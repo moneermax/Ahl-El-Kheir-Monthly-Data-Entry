@@ -51,7 +51,7 @@ The parser stages are:
 
 - Supported explicit formats include `YYYY-MM-DD`, `DD/MM/YYYY`, and `DD-MM-YYYY`.
 - Arabic month names such as `3نوفمبر` and `3 نوفمبر` are supported.
-- If the year is absent, it is taken only from the entry/departure date currently selected in the form. The parser never uses the computer's current year as an implicit fallback.
+- If the year is absent, it is taken only from a valid selected entry date or a unique full/shared date in the departure message. The parser never uses the computer's current year as an implicit fallback.
 - If no valid context year exists, the date remains unresolved, a warning is shown, and the record cannot be loaded into the form.
 - Calendar-invalid dates are rejected.
 
@@ -71,7 +71,7 @@ Departure messages use a separate segmentation path; the entry parser remains in
 - A standalone cancellation message starts at the first unlabelled Arabic sponsor-name line after its title and file heading.
 - Numeric file headings such as ملف 25, ملف 24, and ملف 2026 carry forward until the next file heading. A file number written inside a sponsor's block belongs to that sponsor. Descriptive headings such as ملف العين والغين رجال, ملف الهاء, ملف الألف نساء, and ملف حرف ص ض ط ظ ق ف ك ل نساء are group headings, not sponsor names or numeric file IDs. ملف 2024 is preserved literally when supplied; it is not silently changed to 24.
 - `ملف الشجرة` establishes a tree section for the following tree record(s). A mention such as `داخل قروب الشجرة رجال` is explanatory text and does not reclassify an individual sponsor.
-- Tree sponsors may have no individual orphan count and may omit service fees. Both values remain blank when absent; the parser does not fabricate zero. A standalone tree amount (for example `2000`) is sponsorship. A separately supplied service fee is extracted independently. Migration 007 makes the departure service snapshot nullable so an omitted fee remains NULL in the database.
+- A tree marker such as ملف الشجرة establishes a tree section and preserves the supplied standalone amount as sponsorship. Orphan count and services are optional for every departure record, not only tree records; absent values remain blank/NULL. A standalone tree amount (for example 2000) is sponsorship. A separately supplied service fee is extracted independently.
 - A single unlabelled departure date at the end of a message is shared across records when it is the only date candidate. Spaces around date separators are accepted. Repeated identical record dates are also safe to share. Conflicting dates are never merged.
 - Arabic month names use the selected departure-date year. When a message contains explicit `اخر سداد` labels, otherwise-unlabelled month-only lines in other records are interpreted as last-payment values. A range such as `سبتمبر/اكتوبر` is stored as the latest month in the single-month database field (October here), while the original wording is retained in notes. Without that message-level cue, an unlabelled month remains ambiguous.
 - Amount labels may be directly adjacent to their values, for example `الكفالة62000` and `خدمات8000`. Unlabelled slash pairs such as `100.000/20.000`, `27.000/2000`, and `28000/2000` are interpreted as sponsorship/services.
@@ -100,7 +100,7 @@ The workbook and messages contain two source discrepancies that are deliberately
 
 ## Departure workflow data separation
 
-The departure workflow owns the mde_sponsor_departures table. It stores sponsor name and file number as snapshots and has no sponsor_id column or foreign key to mde_sponsors. Departure save, reports, exports, and sponsor deletion must never query or mutate mde_sponsors or mde_sponsorships.
+The departure workflow owns the mde_sponsor_departures table. It stores sponsor name and file number as snapshots and has no sponsor_id column or foreign key to mde_sponsors. Departure save, reports, exports, and sponsor deletion must never query or mutate sponsor-registration tables; sponsor registration and monthly entry must never read departure records.
 
 Existing installations apply database/migrations/014_separate_departure_workflow.sql once. It backfills any missing name/file snapshots from the old relationship, then drops the foreign key and legacy sponsor_id column. Back up the database first. The migration preserves every departure row.
 
@@ -111,7 +111,7 @@ The parser regression corpus includes the seven supplied November message patter
 - Multiple departure records are split using explicit numbered names, standalone ⛔ separators, and clear file-heading transitions. Multiple unnumbered names in the same file section without a separator or reliable boundary remain ambiguous and require manual correction.
 - An unlabelled sponsor is accepted only at the beginning of a record, before family labels. A name appearing after an orphan/mother label is not guessed to be a sponsor.
 - A bare orphan continuation is accepted only when it resembles a multi-word Arabic name. One-word or ambiguous continuation lines require a label or manual correction.
-- Dates without a year require a valid selected form date for year context.
+- Dates without a year require a valid selected entry date or an unambiguous full/shared departure date in the same message.
 - Shared message-level fields are identified conservatively by unique occurrence and trailing position. If the source does not make shared-vs-record-specific intent clear, review the result before saving.
 - Equal allocation is not inferred when a total has a remainder or the per-orphan amount conflicts with the stated combined total.
 
