@@ -69,7 +69,7 @@ function departureFileHeading(line){
 function departureNoteLine(line){return /^(?:ماموجوده?\s+في\s+القروب|ما?موجوده?\s+ف\s+القروب|(?:ما?\s*)?داخل(?:ه)?\s+قروب(?:\s+.*)?|غير\s+متاح|داخل\s+قروب\s+الشجره(?:\s+.*)?|طلعت\s+من\s+القروب|طلعت\s+بدون\s+عجز(?:\s+.*)?|تم(?:ت)?\s+ازالتها?\s+من\s+القروب(?:\s+.*)?|مسدده\s+(?:الى|الي)\s+شهر.*|طلب\s+الالغاء.*)$/u.test(norm(line));}
 function departureNameLine(line){
  if(departureNoteLine(line)||departureReasonLine(line))return'';
- const cleanLine=clean(stripEmoji(line).replace(/^\s*[0-9٠-٩۰-۹]{1,3}\s*(?:[/／•.)_-]\s*)?/u,''));
+ const cleanLine=clean(stripEmoji(line).replace(/^\s*[0-9٠-٩۰-۹]{1,3}\s*(?:[/／•.)_-]\s*)?/u,'').replace(/\s+20[0-9]{2}$/u,''));
  if(!looksName(cleanLine)||departureHeader(cleanLine))return'';
  if(/^(?:ملف|عدد|قيمة|مبلغ|الكفاله|الكفالة|كفاله|كفالة|الخدمات|خدمات|اخر سداد|آخر سداد|بتاريخ|تاريخ|سبب|ملاحظات|عن طريق|بواسطه|(?:ال)?مشرف)/u.test(norm(cleanLine)))return'';
  return cleanLine;
@@ -113,7 +113,7 @@ function splitDepartures(raw,contextDate){
  for(let i=0;i<lines.length;i++){
   const line=lines[i].trim();if(!line){if(currentLines.length)blankSinceContent=true;continue;}
   // Standalone years in WhatsApp lists are section/context labels, not sponsor names or records.
-  if(/^20[0-9]{2}$/u.test(line)){blankSinceContent=true;continue;}
+  if(/^20[0-9]{2}$/u.test(line)){if(currentLines.length)flush();currentFile=line;blankSinceContent=true;continue;}
   if(line.includes('⛔')){
    if(currentLines.length)flush();
    if(departureHeader(line)||!stripEmoji(line))continue;
@@ -147,6 +147,8 @@ function departureFileValue(t){
  const text=String(t??'');
  const returned=text.match(/رجعت\s+لملفها\s*[:=：-]?\s*(\d{1,4})/u);
  if(returned)return returned[1];
+ const inline=text.split(/\r?\n/).map(line=>line.trim()).find(line=>departureNameLine(line)&&/\s(20[0-9]{2})$/u.test(line));
+ if(inline){const suffix=inline.match(/\s(20[0-9]{2})$/u);if(suffix)return suffix[1];}
  const labelled=value(text,L.file);if(labelled)return clean(labelled);
  for(const line of text.split(/\r?\n/)){const match=norm(line).match(/^(?:رقم\s+)?ملف(?:\s+رقم)?\s*[:：=-]?\s*(\d{1,4})$/u);if(match)return match[1];}
  return'';
