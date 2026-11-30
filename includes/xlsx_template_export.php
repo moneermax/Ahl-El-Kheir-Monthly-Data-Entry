@@ -227,13 +227,54 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 (int)($row['sponsorship_amount_snapshot'] ?? 0),
                 ($row['services_amount_snapshot'] ?? null) === null ? null : (int)$row['services_amount_snapshot'],
                 $row['last_paid_month'] ?? '',
+                $row['reason'] ?? '',
                 $row['notes'] ?? '',
             ];
         }
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
         $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1);
-        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total);
+        $sheet2Path = $workDir.'/xl/worksheets/sheet2.xml';
+        $sheet2Dom = new DOMDocument('1.0', 'UTF-8');
+        $sheet2Dom->preserveWhiteSpace = false;
+        if (!$sheet2Dom->load($sheet2Path)) throw new RuntimeException('تعذر تحديث أعمدة تقرير المغادرة.');
+        $sheetNs = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+        $sheetData = $sheet2Dom->getElementsByTagNameNS($sheetNs, 'sheetData')->item(0);
+        if (!$sheetData) throw new RuntimeException('بيانات ورقة المغادرة غير موجودة.');
+        foreach ($sheetData->childNodes as $sheetRow) {
+            if (!($sheetRow instanceof DOMElement) || $sheetRow->localName !== 'row') continue;
+            $rowNumber = (int) $sheetRow->getAttribute('r');
+            if (!in_array($rowNumber, [4, 5], true)) continue;
+            $sourceCell = null;
+            foreach ($sheetRow->childNodes as $sheetCell) {
+                if ($sheetCell instanceof DOMElement && $sheetCell->localName === 'c' && $sheetCell->getAttribute('r') === 'I'.$rowNumber) {
+                    $sourceCell = $sheetCell;
+                    break;
+                }
+            }
+            if (!$sourceCell) throw new RuntimeException('قالب ورقة المغادرة لا يحتوي خلية الملاحظات المتوقعة.');
+            $newCell = $sourceCell->cloneNode(true);
+            $newCell->setAttribute('r', 'J'.$rowNumber);
+            $sheetRow->appendChild($newCell);
+            if ($rowNumber === 4) {
+                foreach ([[$sourceCell, 'سبب المغادرة'], [$newCell, 'ملاحظات']] as [$cell, $label]) {
+                    while ($cell->firstChild) $cell->removeChild($cell->firstChild);
+                    $cell->removeAttribute('t');
+                    $cell->setAttribute('t', 'inlineStr');
+                    $inline = $sheet2Dom->createElementNS($sheetNs, 'is');
+                    $textNode = $sheet2Dom->createElementNS($sheetNs, 't');
+                    $textNode->appendChild($sheet2Dom->createTextNode($label));
+                    $inline->appendChild($textNode);
+                    $cell->appendChild($inline);
+                }
+            }
+        }
+        $dimension = $sheet2Dom->getElementsByTagNameNS($sheetNs, 'dimension')->item(0);
+        if ($dimension) $dimension->setAttribute('ref', 'A1:J5');
+        if ($sheet2Dom->save($sheet2Path) === false) throw new RuntimeException('تعذر حفظ أعمدة تقرير المغادرة.');
+        $total[9] = '';
+        $total['_styles']['J'] = 41;
+        $buildWorksheet($sheet2Path,10,$rows2,$merges2,$monthTitle,$total);
 
         // The source workbook has a fixed print area from its old data. Expand it to this report.
         $workbookPath=$workDir.'/xl/workbook.xml';
@@ -256,7 +297,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             if ($definedName->getAttribute('localSheetId') === '0') {
                 $definedName->textContent = "'كفلاء جدد2026'!$A$1:$L$" . (5 + count($rows1));
             } elseif ($definedName->getAttribute('localSheetId') === '1') {
-                $definedName->textContent = "'كفلاء طلعوا2026'!$A$1:$I$" . (5 + count($rows2));
+                $definedName->textContent = "'كفلاء طلعوا2026'!$A$1:$J$" . (5 + count($rows2));
             }
         }
         if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
