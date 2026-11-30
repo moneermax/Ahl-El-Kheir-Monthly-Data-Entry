@@ -39,7 +39,7 @@ if ($departureSearch !== '') {
         "SELECT {$departureColumns} FROM (
              SELECT {$departureColumns}
              FROM mde_sponsor_departures
-             ORDER BY id DESC LIMIT 20
+             ORDER BY id DESC LIMIT 1
          ) recent_departures
          ORDER BY id ASC"
     );
