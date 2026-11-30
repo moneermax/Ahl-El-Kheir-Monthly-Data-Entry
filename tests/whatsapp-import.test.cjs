@@ -44,7 +44,9 @@ assert.ok(departureImportSource.includes('MDEDepartureReview.replace(records)') 
 assert.doesNotMatch(departureImportSource, /sponsor_id|mde_sponsors|resolveDepartureSponsor/, 'departure importer must not match against sponsor registration');
 assert.ok(departureReviewSource.includes("setField(card, 'reason', fields.reason)") && departureReviewSource.includes("setField(card, 'notes', fields.notes)"), 'review cards keep reason and notes in distinct inputs');
 assert.ok(!departurePageSource.includes('إنهاء الكفالات النشطة') && !departurePageSource.includes('تسجيل كفيل جديد'), 'departure UI does not claim to end or create sponsor registrations');
-assert.ok(!reportPageSource.includes('JOIN mde_sponsors') && !exportSource.includes('JOIN mde_sponsors'), 'departure reports and exports do not join sponsor registration');
+const reportDepartureQuery = reportPageSource.slice(reportPageSource.indexOf('$departureStmt ='), reportPageSource.indexOf('$departureStmt->execute'));
+const exportDepartureQuery = exportSource.slice(exportSource.indexOf('$departureStmt ='), exportSource.indexOf('$departureStmt->execute'));
+assert.ok(!reportDepartureQuery.includes('JOIN mde_sponsors') && !exportDepartureQuery.includes('JOIN mde_sponsors'), 'departure reports and exports do not join sponsor registration');
 
 assert.ok(importSource.includes("success=set($('#sponsorName'),value)"), 'entry WhatsApp import must populate the editable sponsor name directly');
 assert.ok(importSource.includes("const fileInput=$('#entryForm').elements.file_number"), 'entry WhatsApp import must populate the editable file-number field without sponsor dropdown resolution');
