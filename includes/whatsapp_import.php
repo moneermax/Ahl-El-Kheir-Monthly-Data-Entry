@@ -12,12 +12,19 @@ if (!in_array($whatsappImportProfile, ['entry', 'departure'], true)) {
     <textarea class="form-control mb-2" id="whatsappMessage" rows="4" aria-label="نص رسالة واتساب" placeholder="الصق رسالة واتساب هنا..."></textarea>
     <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-outline-success" id="whatsappAnalyze">تحليل الرسالة</button>
-        <select class="form-select flex-grow-1" style="max-width:360px" id="whatsappRecord" disabled aria-label="السجل المستخرج"><option value="">لا توجد سجلات بعد</option></select>
-        <button type="button" class="btn btn-success" id="whatsappApply" disabled>تحميل السجل في النموذج</button>
-        <?php if ($whatsappImportProfile === 'departure'): ?><button type="button" class="btn btn-danger" id="whatsappApplyAll" disabled>تحميل جميع سجلات المغادرة</button><?php endif; ?>
+        <?php if ($whatsappImportProfile === 'departure'): ?>
+            <button type="button" class="btn btn-success" id="whatsappLoadDepartures" disabled>تحميل جميع السجلات للمراجعة</button>
+        <?php else: ?>
+            <select class="form-select flex-grow-1" style="max-width:360px" id="whatsappRecord" disabled aria-label="السجل المستخرج"><option value="">لا توجد سجلات بعد</option></select>
+            <button type="button" class="btn btn-success" id="whatsappApply" disabled>تحميل السجل في النموذج</button>
+        <?php endif; ?>
     </div>
     <div class="small mt-2" id="whatsappDetails" aria-live="polite"></div>
     <div class="small text-primary mt-1" id="whatsappStatus" aria-live="polite"></div>
 </section>
 <script src="assets/js/whatsapp-parser.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/whatsapp-parser.js') ?>" defer></script>
+<?php if ($whatsappImportProfile === 'departure'): ?>
+<script src="assets/js/departure-import.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/departure-import.js') ?>" defer></script>
+<?php else: ?>
 <script src="assets/js/whatsapp-import.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/js/whatsapp-import.js') ?>" defer></script>
+<?php endif; ?>
