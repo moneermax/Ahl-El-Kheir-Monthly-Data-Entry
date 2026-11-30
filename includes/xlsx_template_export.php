@@ -269,6 +269,24 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 }
             }
         }
+        $colsNode = $sheet2Dom->getElementsByTagNameNS($sheetNs, 'cols')->item(0);
+        if ($colsNode) {
+            $hasNotesColumn = false;
+            foreach ($colsNode->childNodes as $columnNode) {
+                if (!($columnNode instanceof DOMElement) || $columnNode->localName !== 'col') continue;
+                $minColumn = (int) $columnNode->getAttribute('min');
+                $maxColumn = (int) $columnNode->getAttribute('max');
+                if ($minColumn <= 10 && $maxColumn >= 10) $hasNotesColumn = true;
+            }
+            if (!$hasNotesColumn) {
+                $notesColumn = $sheet2Dom->createElementNS($sheetNs, 'col');
+                $notesColumn->setAttribute('min', '10');
+                $notesColumn->setAttribute('max', '10');
+                $notesColumn->setAttribute('width', '32');
+                $notesColumn->setAttribute('customWidth', '1');
+                $colsNode->appendChild($notesColumn);
+            }
+        }
         $dimension = $sheet2Dom->getElementsByTagNameNS($sheetNs, 'dimension')->item(0);
         if ($dimension) $dimension->setAttribute('ref', 'A1:J5');
         if ($sheet2Dom->save($sheet2Path) === false) throw new RuntimeException('تعذر حفظ أعمدة تقرير المغادرة.');
