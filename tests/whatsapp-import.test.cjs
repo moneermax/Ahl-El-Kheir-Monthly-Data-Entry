@@ -1219,4 +1219,28 @@ assert.equal(departureFixtureRecords[9].file, '2024', 'year-like file numbers re
 assert.equal(departureFixtureRecords[12].reason, 'اعتذرت ظروفة جايطة', 'Arabic-numbered sponsor reason is extracted');
 assert.equal(departureFixtureRecords[14].reason, 'اعتذرت لفترة وح ترجع تواصل', 'a longer apology reason is extracted intact');
 
+
+// Compact tree-cancellation header with numbered sponsors and a shared day/month date.
+const compactTreeCancellation = parser.splitDepartures(`الغاءكفاله شجره❌
+1.سجود الحافظ القاسم
+2000
+آخر دفعيه أكتوبر
+السبب مافي رد
+داخله قروب
+2.سماح عبد الحكم عكود
+2000
+السبب مافي رد
+داخله قروب
+بتاريخ 30نوفمبر`, '2026-11-30');
+assert.equal(compactTreeCancellation.length, 2, 'compact tree cancellation header produces exactly two records');
+assert.deepEqual(Array.from(compactTreeCancellation, record => record.sponsor), ['سجود الحافظ القاسم', 'سماح عبد الحكم عكود']);
+assert.ok(compactTreeCancellation.every(record => record.type === 'tree'), 'both records inherit the tree file type from the compact header');
+assert.ok(compactTreeCancellation.every(record => record.file === '🌳'), 'both records inherit the tree file identifier');
+assert.ok(compactTreeCancellation.every(record => record.date === '2026-11-30'), 'the shared day/month departure date uses the supplied form year');
+assert.deepEqual(Array.from(compactTreeCancellation, record => record.sponsorship), ['2000', '2000'], 'standalone tree amounts are extracted as sponsorship');
+assert.deepEqual(Array.from(compactTreeCancellation, record => record.lastPaid), ['2026-10', ''], 'last-payment month is extracted only when present');
+assert.deepEqual(Array.from(compactTreeCancellation, record => record.reason), ['مافي رد', 'مافي رد']);
+assert.ok(compactTreeCancellation.every(record => record.notes.includes('داخله قروب')), 'group status is retained as a note for both records');
+assert.ok(compactTreeCancellation.every(record => record.entered === '' && record.supervisor === ''), 'unprovided operator and supervisor fields remain empty');
+
 console.log('WhatsApp parser tests passed.');
