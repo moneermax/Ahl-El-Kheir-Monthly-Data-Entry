@@ -129,7 +129,8 @@ function splitDepartures(raw,contextDate){
   if(departureHeader(line)){if(currentLines.length)flush();continue;}
   const numbered=line.match(numberedPattern);
   if(numbered&&departureNameLine(numbered[1])){flush();currentLines=[stripListNumber(line)];blankSinceContent=false;continue;}
-  if((currentTree||/🌳/u.test(line))&&departureNameLine(line)&&(!currentLines.length||blankSinceContent)){if(currentLines.length)flush();currentLines=[line];blankSinceContent=false;continue;}
+  if(currentTree&&departureNameLine(line)){if(currentLines.length)flush();currentLines=[line];blankSinceContent=false;continue;}
+  if(/🌳/u.test(line)&&departureNameLine(line)&&(!currentLines.length||blankSinceContent)){if(currentLines.length)flush();currentLines=[line];blankSinceContent=false;continue;}
   if(!currentLines.length){const name=departureNameLine(line);if(name){currentLines=[line];blankSinceContent=false;continue;}continue;}
   const possibleSponsor=departureNameLine(line);
   if(blankSinceContent&&possibleSponsor){flush();currentLines=[line];blankSinceContent=false;continue;}
