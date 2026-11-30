@@ -159,6 +159,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'edit_
         if (!$before) {
             throw new InvalidArgumentException('سجل المغادرة المطلوب غير موجود.');
         }
+        $duplicateCheck = $pdo->prepare(
+            'SELECT id FROM mde_sponsor_departures
+             WHERE LOWER(TRIM(sponsor_name_snapshot)) = LOWER(TRIM(?))
+               AND departure_date = ? AND id <> ?
+             LIMIT 1 FOR UPDATE'
+        );
+        $duplicateCheck->execute([$name, $date, $id]);
+        if ($duplicateCheck->fetchColumn()) {
+            throw new InvalidArgumentException('يوجد سجل مغادرة آخر بالاسم وتاريخ المغادرة نفسيهما. عدّل الاسم أو التاريخ لتجنب التكرار.');
+        }
+
         $after = [
             'sponsor_name_snapshot' => $name, 'file_number_snapshot' => $file,
             'departure_date' => $date, 'last_paid_month' => $lastPaid,
