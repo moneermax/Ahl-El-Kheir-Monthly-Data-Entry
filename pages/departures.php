@@ -135,7 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($amount === false || $amount === null || $amount < 0) throw new InvalidArgumentException("السجل رقم {$rowNo}: مبلغ الكفالة مطلوب ويجب أن يكون غير سالب.");
 
             $servicesRaw = trim((string) ($row['services_amount'] ?? ''));
-            $services = null;
+            $services = 0;
             if ($servicesRaw !== '') {
                 $services = filter_var($servicesRaw, FILTER_VALIDATE_INT);
                 if ($services === false || $services < 0) throw new InvalidArgumentException("السجل رقم {$rowNo}: مبلغ الخدمات غير صحيح.");
