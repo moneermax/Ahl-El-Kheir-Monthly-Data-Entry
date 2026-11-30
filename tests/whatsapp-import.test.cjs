@@ -968,7 +968,6 @@ const inlineDepartureReason = parser.departure([
   'تاريخ المغادرة: 31/10/2026',
   'ما داخل قروب السبب عايز مهله لحين توفر المال وسيسدد'
 ].join('\n'), 0, '2026-10-31');
-console.log('INLINE_DEPARTURE_DEBUG', JSON.stringify(inlineDepartureReason));
 assert.equal(inlineDepartureReason.reason, 'عايز مهله لحين توفر المال وسيسدد');
 assert.equal(inlineDepartureReason.notes, 'ما داخل قروب', 'text before an inline reason remains a note without duplicating the reason');
 assert.equal(parser.buildDepartureFormPayload(inlineDepartureReason).fields.reason, 'عايز مهله لحين توفر المال وسيسدد');
