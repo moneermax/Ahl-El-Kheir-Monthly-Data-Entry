@@ -1231,7 +1231,7 @@ const compactTreeCancellation = parser.splitDepartures(`الغاءكفاله ش�
 2000\\
 السبب مافي رد \\
 داخله قروب \\
-بتاريخ 30نوفمبر, '2026-11-30');
+بتاريخ 30نوفمبر`, '2026-11-30');
 assert.equal(compactTreeCancellation.length, 2, 'compact tree cancellation header produces exactly two records');
 assert.deepEqual(Array.from(compactTreeCancellation, record => record.sponsor), ['سجود الحافظ القاسم', 'سماح عبد الحكم عكود']);
 assert.ok(compactTreeCancellation.every(record => record.type === 'tree'), 'both records inherit the tree file type from the compact header');
