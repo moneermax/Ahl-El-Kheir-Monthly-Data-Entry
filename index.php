@@ -94,7 +94,7 @@ unset($_SESSION['mde_flash']);
         .departure-field .form-control,.departure-field .form-select{width:100%;min-width:0;font-size:.82rem}
         .departure-field textarea{resize:vertical}
         .departure-source-review{border-top:1px solid #f0dfe2;padding-top:.5rem}
-        .departure-source-review pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:12rem;overflow:auto;background:#faf6f6;padding:.5rem;border-radius:.35rem}
+        .departure-source-review pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#faf6f6;padding:.5rem;border-radius:.35rem}
         @media(max-width:991.98px){.departure-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:575.98px){.departure-card-grid{grid-template-columns:minmax(0,1fr)}.departure-field.span-2{grid-column:auto}.departure-review-card{padding:.6rem}}
 </style>
