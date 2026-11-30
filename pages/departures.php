@@ -12,22 +12,43 @@ $oldRows = $_POST['departures'] ?? [];
 if (!is_array($oldRows) || !$oldRows) $oldRows = [[]];
 
 $departureSearch = trim((string) ($_GET['departure_search'] ?? ''));
+$editDepartureId = filter_var($_GET['edit_departure'] ?? null, FILTER_VALIDATE_INT);
+$editDeparture = null;
 $existingDepartures = [];
+$departureColumns = "id, sponsor_name_snapshot, file_number_snapshot, departure_date,
+                     last_paid_month, orphan_count_snapshot, sponsorship_amount_snapshot,
+                     services_amount_snapshot, entered_by, supervisor_name, reason, notes";
 if ($departureSearch !== '') {
     $normalizedNameSearch = mde_normalize_arabic_search($departureSearch);
     $nameLike = '%' . $normalizedNameSearch . '%';
     $fileLike = '%' . trim($departureSearch) . '%';
     $searchStmt = $pdo->prepare(
-        "SELECT id, sponsor_name_snapshot, file_number_snapshot, departure_date,
-                last_paid_month, orphan_count_snapshot, sponsorship_amount_snapshot,
-                services_amount_snapshot, entered_by, supervisor_name, reason, notes
-         FROM mde_sponsor_departures
-         WHERE REPLACE(REPLACE(REPLACE(REPLACE(sponsor_name_snapshot, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ٱ', 'ا') LIKE ?
-            OR file_number_snapshot LIKE ?
-         ORDER BY departure_date DESC, id DESC LIMIT 100"
+        "SELECT {$departureColumns} FROM (
+             SELECT {$departureColumns}
+             FROM mde_sponsor_departures
+             WHERE REPLACE(REPLACE(REPLACE(REPLACE(sponsor_name_snapshot, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ٱ', 'ا') LIKE ?
+                OR file_number_snapshot LIKE ?
+             ORDER BY id DESC LIMIT 100
+         ) recent_departures
+         ORDER BY id ASC"
     );
     $searchStmt->execute([$nameLike, $fileLike]);
     $existingDepartures = $searchStmt->fetchAll();
+} else {
+    $recentStmt = $pdo->query(
+        "SELECT {$departureColumns} FROM (
+             SELECT {$departureColumns}
+             FROM mde_sponsor_departures
+             ORDER BY id DESC LIMIT 20
+         ) recent_departures
+         ORDER BY id ASC"
+    );
+    $existingDepartures = $recentStmt->fetchAll();
+}
+if ($editDepartureId !== false && $editDepartureId !== null && $editDepartureId > 0) {
+    $editStmt = $pdo->prepare("SELECT {$departureColumns} FROM mde_sponsor_departures WHERE id = ? LIMIT 1");
+    $editStmt->execute([$editDepartureId]);
+    $editDeparture = $editStmt->fetch() ?: null;
 }
 
 function mde_departure_text_length(string $value): int
@@ -76,7 +97,110 @@ function mde_departure_render_card(int $index, array $row, array $enteredOptions
     <?php endif; ?>
     <?php
 }
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'edit_departure') {
+    try {
+        mde_verify_csrf();
+        $id = filter_var($_POST['departure_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($id === false || $id === null || $id < 1) {
+            throw new InvalidArgumentException('معرّف سجل المغادرة غير صحيح.');
+        }
+
+        $name = trim((string) ($_POST['sponsor_name'] ?? ''));
+        $date = trim((string) ($_POST['departure_date'] ?? ''));
+        $lastPaidRaw = trim((string) ($_POST['last_paid_month'] ?? ''));
+        $countRaw = trim((string) ($_POST['orphan_count'] ?? ''));
+        $amountRaw = $_POST['sponsorship_amount'] ?? null;
+        $servicesRaw = trim((string) ($_POST['services_amount'] ?? ''));
+        if ($name === '' || mde_departure_text_length($name) > 255) {
+            throw new InvalidArgumentException('اسم الكفيل مطلوب وبحد أقصى 255 حرفاً.');
+        }
+        $parsedDate = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if (!$parsedDate || $parsedDate->format('Y-m-d') !== $date) {
+            throw new InvalidArgumentException('أدخل تاريخ مغادرة صحيحاً.');
+        }
+        $lastPaid = null;
+        if ($lastPaidRaw !== '') {
+            if (!preg_match('/^\\d{4}-(0[1-9]|1[0-2])$/', $lastPaidRaw)) {
+                throw new InvalidArgumentException('شهر آخر سداد غير صحيح.');
+            }
+            $lastPaid = $lastPaidRaw . '-01';
+        }
+        $count = null;
+        if ($countRaw !== '') {
+            $count = filter_var($countRaw, FILTER_VALIDATE_INT);
+            if ($count === false || $count < 0 || $count > 65535) {
+                throw new InvalidArgumentException('عدد الأيتام يجب أن يكون بين 0 و65535.');
+            }
+        }
+        $amount = filter_var($amountRaw, FILTER_VALIDATE_INT);
+        if ($amount === false || $amount === null || $amount < 0) {
+            throw new InvalidArgumentException('مبلغ الكفالة مطلوب ويجب أن يكون غير سالب.');
+        }
+        $services = 0;
+        if ($servicesRaw !== '') {
+            $services = filter_var($servicesRaw, FILTER_VALIDATE_INT);
+            if ($services === false || $services < 0) {
+                throw new InvalidArgumentException('مبلغ الخدمات غير صحيح.');
+            }
+        }
+        $file = trim((string) ($_POST['file_number'] ?? '')) ?: null;
+        $entered = trim((string) ($_POST['entered_by'] ?? '')) ?: null;
+        $supervisor = trim((string) ($_POST['supervisor_name'] ?? '')) ?: null;
+        $reason = trim((string) ($_POST['reason'] ?? '')) ?: null;
+        $notes = trim((string) ($_POST['notes'] ?? '')) ?: null;
+        if ($reason !== null && mde_departure_text_length($reason) > 500) {
+            throw new InvalidArgumentException('سبب المغادرة يتجاوز 500 حرف.');
+        }
+
+        $pdo->beginTransaction();
+        $lock = $pdo->prepare("SELECT {$departureColumns} FROM mde_sponsor_departures WHERE id = ? FOR UPDATE");
+        $lock->execute([$id]);
+        $before = $lock->fetch();
+        if (!$before) {
+            throw new InvalidArgumentException('سجل المغادرة المطلوب غير موجود.');
+        }
+        $after = [
+            'sponsor_name_snapshot' => $name, 'file_number_snapshot' => $file,
+            'departure_date' => $date, 'last_paid_month' => $lastPaid,
+            'orphan_count_snapshot' => $count, 'sponsorship_amount_snapshot' => $amount,
+            'services_amount_snapshot' => $services, 'entered_by' => $entered,
+            'supervisor_name' => $supervisor, 'reason' => $reason, 'notes' => $notes,
+        ];
+        $update = $pdo->prepare(
+            'UPDATE mde_sponsor_departures
+             SET sponsor_name_snapshot=?, file_number_snapshot=?, departure_date=?, last_paid_month=?,
+                 orphan_count_snapshot=?, sponsorship_amount_snapshot=?, services_amount_snapshot=?,
+                 entered_by=?, supervisor_name=?, reason=?, notes=?
+             WHERE id=?'
+        );
+        $update->execute([
+            $name, $file, $date, $lastPaid, $count, $amount, $services,
+            $entered, $supervisor, $reason, $notes, $id
+        ]);
+        $log = $pdo->prepare(
+            "INSERT INTO mde_change_log (entity_type, entity_id, action, before_data, after_data)
+             VALUES ('departure', ?, 'update', ?, ?)"
+        );
+        $log->execute([
+            $id,
+            json_encode($before, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            json_encode($after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+        ]);
+        $pdo->commit();
+        mde_flash('success', 'تم تحديث سجل المغادرة رقم ' . $id . ' وتسجيل التعديل في سجل المراجعة.');
+        mde_redirect('departures' . ($departureSearch !== '' ? '&departure_search=' . rawurlencode($departureSearch) : ''));
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($exception instanceof PDOException) {
+            error_log('[MDE departures] Database edit failed: ' . $exception->getMessage());
+            $error = 'تعذر تحديث سجل المغادرة بسبب خطأ في قاعدة البيانات. لم يتم حفظ التعديل.';
+        } else {
+            $error = $exception->getMessage() . ' لم يتم حفظ التعديل.';
+        }
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'edit_departure') {
     try {
         mde_verify_csrf();
         $rows = $_POST['departures'] ?? [];
@@ -227,12 +351,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="col-auto"><button class="btn btn-outline-secondary" type="submit">بحث</button></div>
         <?php if ($departureSearch !== ''): ?><div class="col-auto"><a class="btn btn-link" href="index.php?page=departures">مسح البحث</a></div><?php endif; ?>
     </form>
-    <?php if ($departureSearch !== ''): ?>
-        <div class="table-responsive mt-3">
+    <div class="table-responsive mt-3">
             <table class="table table-sm table-bordered align-middle mb-0">
-                <thead class="table-light"><tr><th>التاريخ</th><th>اسم الكفيل</th><th>الملف</th><th>آخر سداد</th><th>الكفالة</th><th>الخدمات</th><th>السبب</th><th>ملاحظات</th></tr></thead>
+                <thead class="table-light"><tr><th>التاريخ</th><th>اسم الكفيل</th><th>الملف</th><th>آخر سداد</th><th>الكفالة</th><th>الخدمات</th><th>السبب</th><th>ملاحظات</th><th>تعديل</th></tr></thead>
                 <tbody>
-                <?php if (!$existingDepartures): ?><tr><td colspan="8" class="text-center text-secondary">لا توجد سجلات مطابقة.</td></tr><?php endif; ?>
+                <?php if (!$existingDepartures): ?><tr><td colspan="9" class="text-center text-secondary">لا توجد سجلات مغادرة محفوظة.</td></tr><?php endif; ?>
                 <?php foreach ($existingDepartures as $existingRow): ?>
                     <tr>
                         <td><?= mde_h($existingRow['departure_date']) ?></td>
@@ -243,13 +366,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <td><?= number_format((int) $existingRow['services_amount_snapshot']) ?></td>
                         <td><?= mde_h($existingRow['reason']) ?></td>
                         <td><?= mde_h($existingRow['notes']) ?></td>
+                        <td><a class="btn btn-outline-primary btn-sm" href="index.php?page=departures<?= $departureSearch !== '' ? '&departure_search=' . rawurlencode($departureSearch) : '' ?>&edit_departure=<?= (int) $existingRow['id'] ?>#editDeparturePanel">تعديل</a></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
-    <?php endif; ?>
 </section>
+
+<?php if ($editDeparture !== null): ?>
+<section class="card p-2 p-md-3 mb-3" id="editDeparturePanel">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 mb-0">تعديل سجل المغادرة رقم <?= (int) $editDeparture['id'] ?></h2>
+        <a class="btn btn-sm btn-outline-secondary" href="index.php?page=departures<?= $departureSearch !== '' ? '&departure_search=' . rawurlencode($departureSearch) : '' ?>">إلغاء</a>
+    </div>
+    <form method="post" class="row g-2">
+        <input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
+        <input type="hidden" name="action" value="edit_departure">
+        <input type="hidden" name="departure_id" value="<?= (int) $editDeparture['id'] ?>">
+        <div class="col-12 col-md-4"><label class="form-label">اسم الكفيل</label><input class="form-control form-control-sm" name="sponsor_name" maxlength="255" required value="<?= mde_h($editDeparture['sponsor_name_snapshot']) ?>"></div>
+        <div class="col-6 col-md-2"><label class="form-label">رقم الملف</label><input class="form-control form-control-sm" name="file_number" maxlength="100" value="<?= mde_h($editDeparture['file_number_snapshot']) ?>"></div>
+        <div class="col-6 col-md-2"><label class="form-label">تاريخ المغادرة</label><input type="date" class="form-control form-control-sm" name="departure_date" required value="<?= mde_h($editDeparture['departure_date']) ?>"></div>
+        <div class="col-6 col-md-2"><label class="form-label">آخر سداد</label><input type="month" class="form-control form-control-sm" name="last_paid_month" value="<?= mde_h($editDeparture['last_paid_month'] ? substr((string) $editDeparture['last_paid_month'], 0, 7) : '') ?>"></div>
+        <div class="col-6 col-md-2"><label class="form-label">عدد الأيتام</label><input type="number" min="0" max="65535" step="1" class="form-control form-control-sm" name="orphan_count" value="<?= mde_h($editDeparture['orphan_count_snapshot']) ?>"></div>
+        <div class="col-6 col-md-2"><label class="form-label">الكفالة</label><input type="number" min="0" step="1" class="form-control form-control-sm" name="sponsorship_amount" required value="<?= mde_h($editDeparture['sponsorship_amount_snapshot']) ?>"></div>
+        <div class="col-6 col-md-2"><label class="form-label">الخدمات</label><input type="number" min="0" step="1" class="form-control form-control-sm" name="services_amount" value="<?= mde_h($editDeparture['services_amount_snapshot']) ?>"></div>
+        <div class="col-6 col-md-2"><label class="form-label">بواسطة</label><select class="form-select form-select-sm" name="entered_by"><option value="">—</option><?php foreach ($mdeEnteredByOptions as $option): ?><option value="<?= mde_h($option) ?>"<?= (string) $editDeparture['entered_by'] === (string) $option ? ' selected' : '' ?>><?= mde_h($option) ?></option><?php endforeach; ?></select></div>
+        <div class="col-6 col-md-2"><label class="form-label">المشرف</label><select class="form-select form-select-sm" name="supervisor_name"><option value="">—</option><?php foreach ($mdeSupervisorOptions as $option): ?><option value="<?= mde_h($option) ?>"<?= (string) $editDeparture['supervisor_name'] === (string) $option ? ' selected' : '' ?>><?= mde_h($option) ?></option><?php endforeach; ?></select></div>
+        <div class="col-12 col-md-6"><label class="form-label">سبب المغادرة</label><input class="form-control form-control-sm" name="reason" maxlength="500" value="<?= mde_h($editDeparture['reason']) ?>"></div>
+        <div class="col-12 col-md-6"><label class="form-label">ملاحظات</label><input class="form-control form-control-sm" name="notes" value="<?= mde_h($editDeparture['notes']) ?>"></div>
+        <div class="col-12"><button class="btn btn-danger btn-sm px-4" type="submit" onclick="return confirm('هل تريد حفظ التعديلات على سجل المغادرة؟')">حفظ التعديلات</button></div>
+    </form>
+</section>
+<?php elseif ($editDepartureId !== false && $editDepartureId !== null): ?>
+<div class="alert alert-warning">سجل المغادرة المطلوب غير موجود.</div>
+<?php endif; ?>
 
 <?php if ($conflict !== null && $conflictIndex !== null): ?>
 <section class="alert alert-warning">
