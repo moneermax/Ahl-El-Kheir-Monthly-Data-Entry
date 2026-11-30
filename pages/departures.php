@@ -261,7 +261,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php foreach ($oldRows as $rowIndex => $row): foreach ((array) $row as $key => $value): ?>
             <?php if (is_scalar($value)): ?><input type="hidden" name="departures[<?= (int) $rowIndex ?>][<?= mde_h((string) $key) ?>]" value="<?= mde_h((string) $value) ?>"><?php endif; ?>
         <?php endforeach; endforeach; ?>
-        <input type="hidden" name="duplicate_action[<?= $conflictIndex ?>]" value="">
+        <?php foreach ((array) $duplicateAction as $actionIndex => $actionValue): ?>
+            <?php if ((int) $actionIndex !== $conflictIndex && in_array($actionValue, ['keep', 'replace'], true)): ?>
+                <input type="hidden" name="duplicate_action[<?= (int) $actionIndex ?>]" value="<?= mde_h($actionValue) ?>">
+            <?php endif; ?>
+        <?php endforeach; ?>
         <button class="btn btn-outline-secondary btn-sm" type="submit" name="duplicate_action[<?= $conflictIndex ?>]" value="keep">الاحتفاظ بالسجل الموجود وتجاهل الصف الحالي</button>
         <button class="btn btn-danger btn-sm" type="submit" name="duplicate_action[<?= $conflictIndex ?>]" value="replace"
                 onclick="return confirm('سيتم استبدال بيانات سجل المغادرة السابق بالبيانات الموجودة في صف المراجعة. سيتم تسجيل التعديل في سجل المراجعة. هل تريد المتابعة؟')">استبدال السجل الموجود ببيانات الصف الحالي</button>
