@@ -1135,6 +1135,7 @@ const departureRegressionFixtures = [
 }
 ];
 const departureFixtureRecords = departureRegressionFixtures.flatMap(fixture => parser.splitDepartures(fixture.raw, ''));
+console.log('DEPARTURE_FIXTURE_DEBUG', JSON.stringify(departureRegressionFixtures.map(fixture => parser.splitDepartures(fixture.raw, '').map(record => ({sponsor:record.sponsor,file:record.file,raw:record.raw.slice(0,90)})))));
 assert.equal(departureFixtureRecords.length, 15, 'all seven user-supplied departure messages must produce 15 separate records');
 assert.deepEqual(Array.from(departureFixtureRecords, record => record.sponsor), departureRegressionFixtures.flatMap(fixture => fixture.expected), 'departure boundaries and Arabic numbering preserve all 15 names in source order');
 assert.ok(departureFixtureRecords.every(record => record.date === '2026-11-30'), 'the shared departure date applies to every record in all fixtures');
