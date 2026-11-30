@@ -198,6 +198,7 @@ function departureResidualNotes(t){
   if(parseDate(line,'2026-01-01'))return false;
   const reasonMarkers=['سبب المغادرة','سبب الانسحاب','السبب'];
   const reasonPositions=reasonMarkers.map(marker=>line.indexOf(marker)).filter(position=>position>=0);
+  if(line.includes('قروب')&&line.includes('السبب'))console.log('RESIDUAL_REASON_DEBUG',JSON.stringify({line,reasonPositions,sponsorRemoved,noteLine:departureNoteLine(line),header:departureHeader(line),file:departureFileHeading(line),date:parseDate(line,'2026-01-01')}));
   if(reasonPositions.length){const markerPosition=Math.min(...reasonPositions);const before=line.slice(0,markerPosition).replace(/^[()（）\s]+|[()（）\s]+$/gu,'').trim();return before||false;}
   const statusWithPayment=line.match(/^(طلعت\s+بدون\s+عجز)\s+(مسددة\s+(?:إلى|الى|الي)\s+شهر.*)$/u);
   if(statusWithPayment)return statusWithPayment[2];
