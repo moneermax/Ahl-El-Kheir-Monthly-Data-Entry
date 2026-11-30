@@ -73,11 +73,11 @@ function departureNameLine(line){
  if(departureNoteLine(line)||departureReasonLine(line))return'';
  const cleanLine=clean(stripEmoji(line).replace(/^\s*[0-9٠-٩۰-۹]{1,3}\s*(?:[/／•.)_-]\s*)?/u,'').replace(/\s+20[0-9]{2}$/u,''));
  if(!looksName(cleanLine)||departureHeader(cleanLine))return'';
- if(/^(?:ملف|عدد|قيمة|مبلغ|الكفاله|الكفالة|كفاله|كفالة|الخدمات|خدمات|اخر سداد|آخر سداد|بتاريخ|تاريخ|سبب|ملاحظات|عن طريق|بواسطه|(?:ال)?مشرف)/u.test(norm(cleanLine)))return'';
+ if(/^(?:ملف|عدد|قيمة|مبلغ|الكفاله|الكفالة|كفاله|كفالة|الخدمات|خدمات|اخر سداد|آخر سداد|آخر دفعيه|اخر دفعيه|آخر دفعة|اخر دفعة|آخر شهر|بتاريخ|تاريخ|السبب|سبب|ملاحظات|عن طريق|بواسطه|(?:ال)?مشرف)/u.test(norm(cleanLine)))return'';
  return cleanLine;
 }
 function sharedDepartureDate(raw,contextDate){
- const lines=String(raw??'').replace(/\r/g,'').split('\n');
+ const lines=String(raw??'').replace(/\r/g,'').split('\n').map(line=>line.replace(/\\+$/u,'').trimEnd());
  const found=[];
  lines.forEach((line,index)=>{
   const label=value(line,L.departureDate);
@@ -94,7 +94,7 @@ function sharedDepartureDate(raw,contextDate){
 function splitDepartures(raw,contextDate){
  const messageDate=sharedDepartureDate(raw,contextDate);
  const effectiveContextDate=messageDate||contextDate;
- const lines=String(raw??'').replace(/\r/g,'').split('\n');
+ const lines=String(raw??'').replace(/\r/g,'').split('\n').map(line=>line.replace(/\\+$/u,'').trimEnd());
  const records=[];let currentFile='',currentLines=[],currentTree=false,blankSinceContent=false;
  const numberedPattern=/^\s*[0-9٠-٩۰-۹]{1,3}\s*(?:[/／•.)_-]\s*)?(.*?)\s*$/u;
  const nextMeaningful=index=>{for(let j=index+1;j<lines.length;j++){const value=lines[j].trim();if(value)return value;}return'';};
