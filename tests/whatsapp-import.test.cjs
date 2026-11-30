@@ -53,7 +53,6 @@ assert.ok(importSource.includes("const fileInput=$('#entryForm').elements.file_n
 assert.ok(entryRegisterSource.includes("fileNumber=q('#fileNumber')"), 'entry register must bind the editable file-number field');
 assert.match(entryPageSource, /FROM mde_sponsors\s+ORDER BY id DESC\s+LIMIT 1/, 'the last-sponsor indicator must follow the newest sponsor master ID, not a monthly row');
 assert.ok(!entryPageSource.includes('FROM mde_monthly_sponsorship_entries AS monthly'), 'the last-sponsor indicator must not infer the last new sponsor from a monthly row');
-assert.ok(entryPageSource.includes('departure_date >= rel.start_date'), 'historical departures must close only sponsorship episodes effective by their date');
 assert.ok(entryPageSource.includes('هذا اليتيم مسجل بالفعل في شهر التقرير نفسه، لكن مبالغ الكفالة أو الخدمات مختلفة'), 'same-month repeats with different amounts must stop the whole save for review');
 assert.ok(entryPageSource.includes('$existingMonthlyStmt') && entryPageSource.includes('$skipMonthlyInsert'), 'an exact same-month allocation is skipped instead of being inserted again');
 assert.ok(entryPageSource.includes('توجد بالفعل عدة إدخالات شهرية لهذا الكفيل واليتيم'), 'pre-existing multiple rows for the same sponsor/orphan/month stop the whole save');
@@ -66,8 +65,8 @@ const duplicateWarningSource = fs.readFileSync('assets/js/entry-duplicate-warnin
 assert.ok(duplicateWarningSource.includes('فسيتخطاه الحفظ ولن يكرر الإجمالي'), 'duplicate warning explains that an identical allocation is skipped');
 assert.ok(duplicateWarningSource.includes('فسيُوقف الحفظ للمراجعة'), 'duplicate warning explains that differing amounts stop the save');
 assert.ok(entryPageSource.includes("$link['status'] === 'ended'"), 'historical monthly entries must reuse the sponsorship episode whose dates cover the entry');
-assert.ok(entryPageSource.includes('recorded_end_date'), 'relationship matching must respect the effective end date from departure history');
 assert.ok(entryPageSource.includes('$futureLinks'), 'an earlier entry must not be attached to a later sponsorship episode');
+assert.doesNotMatch(entryPageSource, /mde_sponsor_departures|recorded_end_date/, 'sponsor entry must not read or be changed by departure history');
 assert.ok(!reportPageSource.includes('duplicate_in_other_month') && !reportPageSource.includes('مكرر في شهر آخر'), 'cross-month departures are valid monthly records and must not be labeled as duplicates in the report');
 assert.ok(!exportSource.includes('duplicate_in_other_month') && !exportSource.includes('مكرر في شهر آخر'), 'downloaded reports must preserve valid cross-month departure rows without duplicate warnings');
 assert.ok(exportSource.includes('$departures = $departureStmt->fetchAll();') && !exportSource.includes('مكرر في شهر آخر'), 'XLSX/CSV/PDF exports must preserve monthly departure rows without injecting cross-month duplicate text');
