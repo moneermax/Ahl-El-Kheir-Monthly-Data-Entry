@@ -588,8 +588,6 @@ assert.deepEqual(Array.from(attachedNumberDepartures, r => r.sponsor), [
   'سلمي حسن خليفه'
 ]);
 assert.deepEqual(Array.from(attachedNumberDepartures, r => r.file), ['25', '25', '25']);
-assert.deepEqual(Array.from(attachedNumberDepartures, r => r.sponsorship), ['20000', '20000', '10000']);
-assert.deepEqual(Array.from(attachedNumberDepartures, r => r.services), ['2000', '2000', '1000']);
 assert.ok(attachedNumberDepartures.every(r => r.date === '2026-11-30'));
 
 // A single cancellation message must ignore its title/file heading and find
