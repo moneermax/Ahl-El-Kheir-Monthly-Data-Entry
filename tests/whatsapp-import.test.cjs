@@ -611,7 +611,7 @@ const unnumberedYearSeparatedDepartures = parser.splitDepartures([
   'كفاله 20000/خدمات 2000/ يتيم',
   'اخر سداد نوفمبر',
   '30/11'
-].join('\\n'), '2026-11-30');
+].join('\n'), '2026-11-30');
 assert.equal(unnumberedYearSeparatedDepartures.length, 3, 'blank-line separated unnumbered sponsor blocks must each become a departure');
 assert.deepEqual(Array.from(unnumberedYearSeparatedDepartures, r => r.sponsor), [
   'محمد الامين عمر',
