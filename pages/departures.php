@@ -193,9 +193,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         mde_redirect('departures');
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        $error = $exception instanceof PDOException
-            ? 'تعذر حفظ سجلات المغادرة بسبب خطأ في قاعدة البيانات. لم يتم حفظ أي سجل.'
-            : $exception->getMessage() . ' لم يتم حفظ أي سجل.';
+        if ($exception instanceof PDOException) {
+            $driverError = $exception->errorInfo ?? [];
+            error_log('[MDE departures] Database save failed; SQLSTATE=' . (string) $exception->getCode()
+                . '; driver_code=' . (string) ($driverError[1] ?? '')
+                . '; driver_message=' . (string) ($driverError[2] ?? $exception->getMessage()));
+            $error = 'تعذر حفظ سجلات المغادرة بسبب خطأ في قاعدة البيانات. لم يتم حفظ أي سجل.';
+        } else {
+            $error = $exception->getMessage() . ' لم يتم حفظ أي سجل.';
+        }
     }
 }
 
