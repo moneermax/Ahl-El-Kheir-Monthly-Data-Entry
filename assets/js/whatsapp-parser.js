@@ -113,7 +113,7 @@ function splitDepartures(raw,contextDate){
  for(let i=0;i<lines.length;i++){
   const line=lines[i].trim();if(!line){if(currentLines.length)blankSinceContent=true;continue;}
   // Standalone years in WhatsApp lists are section/context labels, not sponsor names or records.
-  if(/^20[0-9]{2}$/u.test(line)){if(currentLines.length)flush();currentFile=line;blankSinceContent=true;continue;}
+  if(/^20[0-9]{2}$/u.test(line)&&!currentTree){if(currentLines.length)flush();currentFile=line;blankSinceContent=true;continue;}
   if(line.includes('⛔')){
    if(currentLines.length)flush();
    if(departureHeader(line)||!stripEmoji(line))continue;
