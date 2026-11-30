@@ -597,6 +597,34 @@ assert.equal(attachedNumberDepartures[0].notes, 'داخله قروب فرصه', 
 assert.equal(attachedNumberDepartures[1].notes, 'ماداخله قروب', 'negative group status remains a note');
 assert.equal(attachedNumberDepartures[2].notes, 'ما داخله قروب', 'spaced negative group status remains a note');
 
+const unnumberedYearSeparatedDepartures = parser.splitDepartures([
+  'محمد الامين عمر 2026',
+  'كفاله 10000/خدمات 2000/يتيم',
+  'اخر سداد اكتوبر',
+  '',
+  '2025',
+  'محمد الهارم عبدالباقي',
+  'كفاله 10000/خدمات 1000/يتيم',
+  'اخر سداد اكتوبر',
+  '',
+  'موفق احمد محمد',
+  'كفاله 20000/خدمات 2000/ يتيم',
+  'اخر سداد نوفمبر',
+  '30/11'
+].join('\\n'), '2026-11-30');
+assert.equal(unnumberedYearSeparatedDepartures.length, 3, 'blank-line separated unnumbered sponsor blocks must each become a departure');
+assert.deepEqual(Array.from(unnumberedYearSeparatedDepartures, r => r.sponsor), [
+  'محمد الامين عمر',
+  'محمد الهارم عبدالباقي',
+  'موفق احمد محمد'
+]);
+assert.deepEqual(Array.from(unnumberedYearSeparatedDepartures, r => r.file), ['2026', '2025', '2025']);
+assert.deepEqual(Array.from(unnumberedYearSeparatedDepartures, r => r.sponsorship), ['10000', '10000', '20000']);
+assert.deepEqual(Array.from(unnumberedYearSeparatedDepartures, r => r.services), ['2000', '1000', '2000']);
+assert.deepEqual(Array.from(unnumberedYearSeparatedDepartures, r => r.count), ['1', '1', '1']);
+assert.deepEqual(Array.from(unnumberedYearSeparatedDepartures, r => r.lastPaid), ['2026-10', '2026-10', '2026-11']);
+assert.ok(unnumberedYearSeparatedDepartures.every(r => r.date === '2026-11-30'));
+
 // A single cancellation message must ignore its title/file heading and find
 // the actual sponsor name; "ملف 2024" is retained as the supplied file value.
 const departurePayload = parser.buildDepartureFormPayload({
