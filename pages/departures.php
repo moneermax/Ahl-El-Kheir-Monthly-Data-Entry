@@ -188,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'edit_
         ]);
         $pdo->commit();
         mde_flash('success', 'تم تحديث سجل المغادرة رقم ' . $id . ' وتسجيل التعديل في سجل المراجعة.');
-        mde_redirect('departures' . ($departureSearch !== '' ? '&departure_search=' . rawurlencode($departureSearch) : ''));
+        mde_redirect('departures');
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         if ($exception instanceof PDOException) {
