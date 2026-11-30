@@ -4,8 +4,27 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/reference_options.php';
 
 $error = '';
+$conflict = null;
+$conflictIndex = null;
+$duplicateAction = $_POST['duplicate_action'] ?? [];
 $oldRows = $_POST['departures'] ?? [];
 if (!is_array($oldRows) || !$oldRows) $oldRows = [[]];
+
+$departureSearch = trim((string) ($_GET['departure_search'] ?? ''));
+$existingDepartures = [];
+if ($departureSearch !== '') {
+    $searchStmt = $pdo->prepare(
+        "SELECT id, sponsor_name_snapshot, file_number_snapshot, departure_date,
+                last_paid_month, orphan_count_snapshot, sponsorship_amount_snapshot,
+                services_amount_snapshot, entered_by, supervisor_name, reason, notes
+         FROM mde_sponsor_departures
+         WHERE sponsor_name_snapshot LIKE ? OR file_number_snapshot LIKE ?
+         ORDER BY departure_date DESC, id DESC LIMIT 100"
+    );
+    $like = '%' . $departureSearch . '%';
+    $searchStmt->execute([$like, $like]);
+    $existingDepartures = $searchStmt->fetchAll();
+}
 
 function mde_departure_text_length(string $value): int
 {
@@ -63,19 +82,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $pdo->beginTransaction();
         $duplicate = $pdo->prepare(
-            'SELECT id FROM mde_sponsor_departures
+            'SELECT id, sponsor_name_snapshot, file_number_snapshot, departure_date,
+                    last_paid_month, orphan_count_snapshot, sponsorship_amount_snapshot,
+                    services_amount_snapshot, entered_by, supervisor_name, reason, notes
+             FROM mde_sponsor_departures
              WHERE LOWER(TRIM(sponsor_name_snapshot)) = LOWER(TRIM(?))
                AND departure_date = ?
-               AND COALESCE(file_number_snapshot, \'\') = COALESCE(?, \'\')
-               AND last_paid_month <=> ?
-               AND orphan_count_snapshot <=> ?
-               AND sponsorship_amount_snapshot = ?
-               AND services_amount_snapshot <=> ?
-               AND COALESCE(entered_by, \'\') = COALESCE(?, \'\')
-               AND COALESCE(supervisor_name, \'\') = COALESCE(?, \'\')
-               AND COALESCE(reason, \'\') = COALESCE(?, \'\')
-               AND COALESCE(notes, \'\') = COALESCE(?, \'\')
-             LIMIT 1 FOR UPDATE'
+             ORDER BY id DESC LIMIT 1 FOR UPDATE'
+        );
+        $replaceDeparture = $pdo->prepare(
+            'UPDATE mde_sponsor_departures
+             SET sponsor_name_snapshot=?, file_number_snapshot=?, departure_date=?, last_paid_month=?,
+                 orphan_count_snapshot=?, sponsorship_amount_snapshot=?, services_amount_snapshot=?,
+                 entered_by=?, supervisor_name=?, reason=?, notes=?
+             WHERE id=?'
         );
         $insert = $pdo->prepare(
             'INSERT INTO mde_sponsor_departures
@@ -129,8 +149,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($reason !== null && mde_departure_text_length($reason) > 500) throw new InvalidArgumentException("السجل رقم {$rowNo}: سبب المغادرة يتجاوز 500 حرف.");
 
             $values = [$name, $file, $date, $lastPaid, $count, $amount, $services, $entered, $supervisor, $reason, $notes];
-            $duplicate->execute([$name, $date, $file, $lastPaid, $count, $amount, $services, $entered, $supervisor, $reason, $notes]);
-            if ($duplicate->fetchColumn()) throw new InvalidArgumentException("السجل رقم {$rowNo}: يوجد سجل مطابق بالكامل بالاسم والتاريخ والبيانات نفسها.");
+            $duplicate->execute([$name, $date]);
+            $existing = $duplicate->fetch();
+            if ($existing) {
+                $action = is_array($duplicateAction) ? (string) ($duplicateAction[$index] ?? '') : '';
+                if ($action === 'keep') {
+                    continue;
+                }
+                if ($action !== 'replace') {
+                    $conflict = $existing;
+                    $conflictIndex = (int) $index;
+                    throw new InvalidArgumentException("يوجد سجل مغادرة سابق لهذا الاسم في التاريخ نفسه. راجع السجل الموجود واختر الاحتفاظ به أو استبداله.");
+                }
+
+                $before = $existing;
+                $after = [
+                    'sponsor_name_snapshot' => $name, 'file_number_snapshot' => $file,
+                    'departure_date' => $date, 'last_paid_month' => $lastPaid,
+                    'orphan_count_snapshot' => $count, 'sponsorship_amount_snapshot' => $amount,
+                    'services_amount_snapshot' => $services, 'entered_by' => $entered,
+                    'supervisor_name' => $supervisor, 'reason' => $reason, 'notes' => $notes,
+                ];
+                $replaceDeparture->execute([...$values, (int) $existing['id']]);
+                $log = $pdo->prepare(
+                    "INSERT INTO mde_change_log (entity_type, entity_id, action, before_data, after_data)
+                     VALUES ('departure', ?, 'update', ?, ?)"
+                );
+                $log->execute([
+                    (int) $existing['id'],
+                    json_encode($before, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+                    json_encode($after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+                ]);
+                $savedCount++;
+                continue;
+            }
 
             $insert->execute($values);
             $savedCount++;
@@ -153,6 +205,69 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <span class="badge text-bg-danger">المبالغ بالجنيه السوداني</span>
 </div>
 <?php if ($error): ?><div class="alert alert-danger"><?= mde_h($error) ?></div><?php endif; ?>
+
+<section class="card p-2 p-md-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <input type="hidden" name="page" value="departures">
+        <div class="col-12 col-md-8">
+            <label class="form-label mb-1" for="departureSearch">البحث في سجلات المغادرة السابقة</label>
+            <input class="form-control" id="departureSearch" name="departure_search" type="search"
+                   value="<?= mde_h($departureSearch) ?>" placeholder="اسم الكفيل أو رقم الملف..." autocomplete="off">
+        </div>
+        <div class="col-auto"><button class="btn btn-outline-secondary" type="submit">بحث</button></div>
+        <?php if ($departureSearch !== ''): ?><div class="col-auto"><a class="btn btn-link" href="index.php?page=departures">مسح البحث</a></div><?php endif; ?>
+    </form>
+    <?php if ($departureSearch !== ''): ?>
+        <div class="table-responsive mt-3">
+            <table class="table table-sm table-bordered align-middle mb-0">
+                <thead class="table-light"><tr><th>التاريخ</th><th>اسم الكفيل</th><th>الملف</th><th>آخر سداد</th><th>الكفالة</th><th>الخدمات</th><th>السبب</th><th>ملاحظات</th></tr></thead>
+                <tbody>
+                <?php if (!$existingDepartures): ?><tr><td colspan="8" class="text-center text-secondary">لا توجد سجلات مطابقة.</td></tr><?php endif; ?>
+                <?php foreach ($existingDepartures as $existingRow): ?>
+                    <tr>
+                        <td><?= mde_h($existingRow['departure_date']) ?></td>
+                        <td><?= mde_h($existingRow['sponsor_name_snapshot']) ?></td>
+                        <td><?= mde_h($existingRow['file_number_snapshot']) ?></td>
+                        <td><?= mde_h($existingRow['last_paid_month']) ?></td>
+                        <td><?= number_format((int) $existingRow['sponsorship_amount_snapshot']) ?></td>
+                        <td><?= number_format((int) $existingRow['services_amount_snapshot']) ?></td>
+                        <td><?= mde_h($existingRow['reason']) ?></td>
+                        <td><?= mde_h($existingRow['notes']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</section>
+
+<?php if ($conflict !== null && $conflictIndex !== null): ?>
+<section class="alert alert-warning">
+    <h2 class="h6">يوجد سجل سابق بالاسم وتاريخ المغادرة نفسيهما</h2>
+    <p class="mb-2">السجل الموجود أدناه لا يُحذف. يمكنك الاحتفاظ به أو استبدال بياناته بالبيانات الموجودة في صف المراجعة رقم <?= $conflictIndex + 1 ?>.</p>
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered bg-white mb-2">
+            <thead><tr><th>التاريخ</th><th>الاسم</th><th>الملف</th><th>آخر سداد</th><th>الأيتام</th><th>الكفالة</th><th>الخدمات</th><th>السبب</th><th>ملاحظات</th></tr></thead>
+            <tbody><tr>
+                <td><?= mde_h($conflict['departure_date']) ?></td><td><?= mde_h($conflict['sponsor_name_snapshot']) ?></td>
+                <td><?= mde_h($conflict['file_number_snapshot']) ?></td><td><?= mde_h($conflict['last_paid_month']) ?></td>
+                <td><?= mde_h($conflict['orphan_count_snapshot']) ?></td><td><?= number_format((int) $conflict['sponsorship_amount_snapshot']) ?></td>
+                <td><?= number_format((int) $conflict['services_amount_snapshot']) ?></td><td><?= mde_h($conflict['reason']) ?></td><td><?= mde_h($conflict['notes']) ?></td>
+            </tr></tbody>
+        </table>
+    </div>
+    <form method="post" id="departureConflictForm">
+        <input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
+        <?php foreach ($oldRows as $rowIndex => $row): foreach ((array) $row as $key => $value): ?>
+            <?php if (is_scalar($value)): ?><input type="hidden" name="departures[<?= (int) $rowIndex ?>][<?= mde_h((string) $key) ?>]" value="<?= mde_h((string) $value) ?>"><?php endif; ?>
+        <?php endforeach; endforeach; ?>
+        <input type="hidden" name="duplicate_action[<?= $conflictIndex ?>]" value="">
+        <button class="btn btn-outline-secondary btn-sm" type="submit" name="duplicate_action[<?= $conflictIndex ?>]" value="keep">الاحتفاظ بالسجل الموجود وتجاهل الصف الحالي</button>
+        <button class="btn btn-danger btn-sm" type="submit" name="duplicate_action[<?= $conflictIndex ?>]" value="replace"
+                onclick="return confirm('سيتم استبدال بيانات سجل المغادرة السابق بالبيانات الموجودة في صف المراجعة. سيتم تسجيل التعديل في سجل المراجعة. هل تريد المتابعة؟')">استبدال السجل الموجود ببيانات الصف الحالي</button>
+    </form>
+</section>
+<?php endif; ?>
 
 <?php $whatsappImportProfile = 'departure'; require __DIR__ . '/../includes/whatsapp_import.php'; ?>
 
