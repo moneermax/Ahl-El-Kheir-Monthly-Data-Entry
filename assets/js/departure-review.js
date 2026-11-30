@@ -7,7 +7,7 @@
 
  const reindex = () => {
   [...list.querySelectorAll('[data-departure-card]')].forEach((card, index) => {
-   card.querySelector('.departure-card-number').textContent = 'سجل ' + (index + 1);
+   card.querySelector('.departure-card-number').textContent = String(index + 1);
    card.querySelectorAll('[name]').forEach(field => {
     field.name = field.name.replace(/^departures\[\d+\]/, 'departures[' + index + ']');
    });
@@ -60,13 +60,16 @@
   setField(card, 'notes', fields.notes);
 
   const warnings = [...new Set(record.warnings || [])];
-  const review = document.createElement('div');
-  review.className = 'departure-source-review mt-2';
+  const review = document.createElement('tr');
+  review.className = 'departure-source-row';
+  review.dataset.departureSource = '';
+  const reviewCell = document.createElement('td');
+  reviewCell.colSpan = 13;
   if (warnings.length) {
    const warning = document.createElement('p');
    warning.className = 'small text-warning-emphasis mb-1';
    warning.textContent = warnings.join(' · ');
-   review.append(warning);
+   reviewCell.append(warning);
   }
   const details = document.createElement('details');
   const summary = document.createElement('summary');
@@ -76,8 +79,9 @@
   pre.className = 'small mb-0';
   pre.textContent = String(record.raw || '');
   details.append(summary, pre);
-  review.append(details);
-  card.append(review);
+  reviewCell.append(details);
+  review.append(reviewCell);
+  card.after(review);
  };
 
  const replace = (records) => {
@@ -95,7 +99,10 @@
   const button = event.target.closest('[data-remove-departure]');
   if (!button) return;
   const card = button.closest('[data-departure-card]');
-  if (card) card.remove();
+  if (card) {
+   if (card.nextElementSibling?.matches('[data-departure-source]')) card.nextElementSibling.remove();
+   card.remove();
+  }
   if (!list.querySelector('[data-departure-card]')) list.append(newCard(0));
   reindex();
  });
