@@ -814,7 +814,7 @@ assert.deepEqual(Array.from(twoSponsorRecords, r => r.services), ['5000', '5000'
 assert.ok(twoSponsorRecords.every(r => r.date === ''), 'the parser must not invent a joining date absent from the source message');
 assert.ok(twoSponsorRecords.every(r => !r.unrecognizedLines.some(line => /سجا بلال|عبدالله بلال|ابراهيم علي|وجن مسعود|عثمان مسعود/u.test(line))), 'numbered orphan continuation lines must not remain in the unclassified warning');
 
-assert.ok(importSource.includes("if(profile==='entry')return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0;"), 'a sponsor record with complete family names can be loaded for review when the joining date is missing');
+assert.ok(importSource.includes("function hasRequiredFields(record){return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0;}"), 'a sponsor record with complete family names can be loaded for review when the joining date is missing');
 assert.ok(importSource.includes('تاريخ الانضمام غير موجود في الرسالة؛ أدخله يدوياً قبل الحفظ.'), 'missing joining dates must be called out after loading and not silently inferred');
 
 
