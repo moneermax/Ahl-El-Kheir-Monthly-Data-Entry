@@ -29,7 +29,7 @@ const departureMigrationSource = fs.readFileSync('database/migrations/014_separa
 assert.ok(departurePageSource.includes('INSERT INTO mde_sponsor_departures'), 'departure form writes to its own departure table');
 assert.doesNotMatch(departurePageSource, /mde_sponsors|mde_sponsorships|sponsor_id|sponsor_mode/, 'departure save must not read or mutate sponsor-registration tables or IDs');
 assert.ok(departurePageSource.includes('sponsor_name_snapshot') && departurePageSource.includes('file_number_snapshot'), 'departure records store their own name and file snapshots');
-assert.ok(departurePageSource.includes("$prefix = 'departures['") && departurePageSource.includes('id="departureBatchRows"'), 'manual and imported departure records share one editable review list');
+assert.ok(departurePageSource.includes("$prefix = 'departures['") && departurePageSource.includes('id="departureBatchRows"'), 'manual and imported departure records share one editable spreadsheet table');
 assert.ok(departurePageSource.includes("['reason']") && departurePageSource.includes("['notes']"), 'departure reason and notes are saved as separate fields');
 assert.ok(departurePageSource.includes('$pdo->beginTransaction();') && departurePageSource.includes('$pdo->rollBack();'), 'departure batches are atomic');
 assert.ok(departurePageSource.includes('last_paid_month <=> ?') && departurePageSource.includes('services_amount_snapshot <=> ?'), 'departure duplicate detection compares nullable fields safely');
@@ -42,7 +42,7 @@ assert.ok(exportSource.includes('d.reason, d.notes') && exportSource.includes("'
 assert.ok(fs.readFileSync('includes/xlsx_template_export.php', 'utf8').includes("$row['reason'] ?? ''"), 'Excel export has a separate reason column');
 assert.ok(departureImportSource.includes('MDEDepartureReview.replace(records)') && departureImportSource.includes('whatsappLoadDepartures'), 'one action loads every parsed departure into the shared review list');
 assert.doesNotMatch(departureImportSource, /sponsor_id|mde_sponsors|resolveDepartureSponsor/, 'departure importer must not match against sponsor registration');
-assert.ok(departureReviewSource.includes("setField(card, 'reason', fields.reason)") && departureReviewSource.includes("setField(card, 'notes', fields.notes)"), 'review cards keep reason and notes in distinct inputs');
+assert.ok(departureReviewSource.includes("setField(card, 'reason', fields.reason)") && departureReviewSource.includes("setField(card, 'notes', fields.notes)"), 'spreadsheet rows keep reason and notes in distinct inputs');
 assert.ok(!departurePageSource.includes('إنهاء الكفالات النشطة') && !departurePageSource.includes('تسجيل كفيل جديد'), 'departure UI does not claim to end or create sponsor registrations');
 const reportDepartureQuery = reportPageSource.slice(reportPageSource.indexOf('$departureStmt ='), reportPageSource.indexOf('$departureStmt->execute'));
 const exportDepartureQuery = exportSource.slice(exportSource.indexOf('$departureStmt ='), exportSource.indexOf('$departureStmt->execute'));
@@ -974,11 +974,12 @@ assert.equal(parser.buildDepartureFormPayload(inlineDepartureReason).fields.reas
 assert.equal(parser.buildDepartureFormPayload(inlineDepartureReason).fields.notes, 'ما داخل قروب');
 
 
-// Responsive departure review must use the existing page style and fit the viewport.
+// Departure review is a compact spreadsheet-style table with horizontal overflow on narrow screens.
 const indexSource = fs.readFileSync('index.php', 'utf8');
-assert.ok(indexSource.includes('.departure-review-card{') && indexSource.includes('.departure-card-grid{display:grid;'), 'departure review uses responsive card layouts');
-assert.ok(indexSource.includes('@media(max-width:575.98px){.departure-card-grid{grid-template-columns:minmax(0,1fr)}'), 'departure cards stack to one column on phones');
-assert.ok(departureReviewSource.includes("field.name.replace(/^departures\\[\\d+\\]/"), 'removing or adding cards keeps submitted row indexes consistent');
+assert.ok(departurePageSource.includes('<table class="departure-sheet">') && departurePageSource.includes('<tbody id="departureBatchRows">'), 'departure review renders one editable table row per record');
+assert.ok(indexSource.includes('.departure-sheet{width:100%;min-width:1500px;') && indexSource.includes('.departure-sheet th,.departure-sheet td{border:1px solid'), 'departure table uses compact spreadsheet cells');
+assert.ok(indexSource.includes('.departure-sheet .form-control,.departure-sheet .form-select{') && indexSource.includes('.departure-sheet-wrap{width:100%;overflow-x:auto;'), 'departure table keeps tight inputs and scrolls horizontally instead of stacking cards');
+assert.ok(departureReviewSource.includes("field.name.replace(/^departures\\[\\d+\\]/"), 'removing or adding table rows keeps submitted row indexes consistent');
 
 
 const departureRegressionFixtures = [
