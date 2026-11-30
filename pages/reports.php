@@ -93,18 +93,12 @@ foreach ($sponsors as $sponsorGroup) {
 }
 
 $departureStmt = $pdo->prepare("
- SELECT d.file_number_snapshot, COALESCE(NULLIF(d.sponsor_name_snapshot, ''), sp.sponsor_name) AS sponsor_name, d.departure_date,
+ SELECT d.file_number_snapshot, d.sponsor_name_snapshot AS sponsor_name, d.departure_date,
         d.orphan_count_snapshot, d.sponsorship_amount_snapshot,
-        d.services_amount_snapshot, d.last_paid_month,
-        CASE
-          WHEN NULLIF(d.reason, '') IS NULL THEN COALESCE(d.notes, '')
-          WHEN NULLIF(d.notes, '') IS NULL THEN CONCAT('السبب: ', d.reason)
-          ELSE CONCAT('السبب: ', d.reason, ' | ', d.notes)
-        END AS notes
+        d.services_amount_snapshot, d.last_paid_month, d.reason, d.notes
  FROM mde_sponsor_departures d
- JOIN mde_sponsors sp ON sp.id = d.sponsor_id
  WHERE d.departure_date BETWEEN ? AND ?
- ORDER BY d.departure_date, sp.sponsor_name
+ ORDER BY d.departure_date, d.sponsor_name_snapshot
 ");
 $departureStmt->execute([$monthStart, $monthEnd]);
 $departures = $departureStmt->fetchAll();
@@ -190,7 +184,7 @@ function mde_report_amount(mixed $value): string {
   <table class="table table-sm align-middle">
    <thead><tr>
     <th>الرقم</th><th>ملف</th><th>إسم الكفيل</th><th>تاريخ المغادرة</th><th>عدد الأيتام</th>
-    <th>قيمة الكفالة</th><th>خدمات</th><th>آخر سداد</th><th>ملاحظات</th>
+    <th>قيمة الكفالة</th><th>خدمات</th><th>آخر سداد</th><th>سبب المغادرة</th><th>ملاحظات</th>
    </tr></thead>
    <tbody>
    <?php foreach ($departures as $i => $d): ?>
@@ -200,12 +194,12 @@ function mde_report_amount(mixed $value): string {
      <td><?= $d['orphan_count_snapshot'] === null ? '' : (int) $d['orphan_count_snapshot'] ?></td>
      <td><?= mde_report_amount($d['sponsorship_amount_snapshot']) ?></td>
      <td><?= $d['services_amount_snapshot'] === null ? '' : mde_report_amount($d['services_amount_snapshot']) ?></td>
-     <td><?= mde_h($d['last_paid_month']) ?></td><td><?= mde_h($d['notes']) ?></td>
+     <td><?= mde_h($d['last_paid_month']) ?></td><td><?= mde_h($d['reason']) ?></td><td><?= mde_h($d['notes']) ?></td>
     </tr>
    <?php endforeach; ?>
-   <?php if (!$departures): ?><tr><td colspan="9" class="text-center">لا توجد مغادرات لهذا الشهر.</td></tr><?php endif; ?>
+   <?php if (!$departures): ?><tr><td colspan="10" class="text-center">لا توجد مغادرات لهذا الشهر.</td></tr><?php endif; ?>
    </tbody>
-   <tfoot><tr class="table-success fw-bold"><th colspan="5" class="text-end">الإجمالي</th><th><?= mde_report_amount($departureSponsorshipTotal) ?></th><th><?= mde_report_amount($departureServicesTotal) ?></th><th colspan="2"></th></tr></tfoot>
+   <tfoot><tr class="table-success fw-bold"><th colspan="5" class="text-end">الإجمالي</th><th><?= mde_report_amount($departureSponsorshipTotal) ?></th><th><?= mde_report_amount($departureServicesTotal) ?></th><th colspan="3"></th></tr></tfoot>
   </table>
  </div>
  <?php endif; ?>
