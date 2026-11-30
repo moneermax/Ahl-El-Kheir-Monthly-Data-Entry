@@ -127,13 +127,11 @@ CREATE TABLE IF NOT EXISTS mde_monthly_other_donations (
     CONSTRAINT chk_mde_donation_month_first_day CHECK (DAYOFMONTH(report_month) = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- A departure is recorded at sponsor level because the source workflow tracks
--- one sponsor's overall departure and aggregate orphan/amount snapshots.
--- This never deletes sponsorships or their historical monthly entries.
+-- Departure is an independent workflow. Its name/file values are owned snapshots;
+-- no foreign key or runtime dependency connects it to sponsor registration.
 CREATE TABLE IF NOT EXISTS mde_sponsor_departures (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    sponsor_id BIGINT UNSIGNED NOT NULL,
-    sponsor_name_snapshot VARCHAR(255) NULL,
+    sponsor_name_snapshot VARCHAR(255) NOT NULL,
     file_number_snapshot VARCHAR(100) NULL,
     departure_date DATE NOT NULL,
     last_paid_month DATE NULL,
@@ -146,10 +144,8 @@ CREATE TABLE IF NOT EXISTS mde_sponsor_departures (
     notes TEXT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    KEY idx_mde_departures_sponsor (sponsor_id),
     KEY idx_mde_departures_date (departure_date),
-    CONSTRAINT fk_mde_departures_sponsor FOREIGN KEY (sponsor_id)
-      REFERENCES mde_sponsors(id) ON UPDATE CASCADE ON DELETE RESTRICT
+    KEY idx_mde_departures_name_date (sponsor_name_snapshot, departure_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Stores before/after snapshots for corrections made through the data-management page.
@@ -184,4 +180,4 @@ CREATE TABLE IF NOT EXISTS mde_schema_version (
     PRIMARY KEY (version)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT IGNORE INTO mde_schema_version (version) VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11);
+INSERT IGNORE INTO mde_schema_version (version) VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11), (12), (13), (14);
