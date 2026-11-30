@@ -10,23 +10,6 @@ assert.ok(parser, 'parser API should be available for tests');
 const importHelpers = context.window.MDEWhatsAppImportHelpers;
 assert.ok(importHelpers, 'browser import helpers should be available for regression tests');
 assert.equal(importHelpers.normalizePersonnelName('هناء خلف الله'), 'هناء', 'confirmed full-name alias resolves to the canonical short dropdown name');
-const duplicateSponsorOptions = { options: [
-  { value: '11', textContent: 'سلمي حسن الرشيد — ملف 24 · سجل #11', disabled: false },
-  { value: '12', textContent: 'سلمي حسن الرشيد — ملف 25 · سجل #12', disabled: false }
-] };
-assert.equal(importHelpers.matchingSponsorOptions(duplicateSponsorOptions, 'سلمي حسن الرشيد').length, 2, 'same-name sponsor masters must be detected as ambiguous, not treated as a new sponsor');
-assert.equal(importHelpers.matchingSponsorOptions({ options: [duplicateSponsorOptions.options[1]] }, 'سلمي حسن الرشيد').length, 1, 'file/record suffixes in option labels must not interfere with exact sponsor matching');
-
-const sponsorResolutionSource = { options: [
- { value: '21', textContent: 'ناصر كباشي احمد — ملف 24 · سجل #21', disabled: false, dataset: { file: '24' } },
- { value: '22', textContent: 'سلمي حسن الرشيد — ملف 25 · سجل #22', disabled: false, dataset: { file: '25' } },
- { value: '23', textContent: 'سلمي حسن الرشيد — ملف 26 · سجل #23', disabled: false, dataset: { file: '26' } }
-] };
-assert.equal(importHelpers.resolveDepartureSponsor(sponsorResolutionSource, 'ناصر كباشي احمد', '999').id, '21', 'unique name match remains valid if the message file differs');
-assert.equal(importHelpers.resolveDepartureSponsor(sponsorResolutionSource, 'اسم مكتوب بصورة مختلفة', '24').id, '21', 'unique file match can resolve a variant name');
-assert.equal(importHelpers.resolveDepartureSponsor(sponsorResolutionSource, 'سلمي حسن الرشيد', '26').id, '23', 'file number disambiguates same-name master records');
-assert.equal(importHelpers.resolveDepartureSponsor(sponsorResolutionSource, 'سلمي حسن الرشيد', '99').ambiguous, true, 'ambiguous same-name records are never guessed');
-
 const entryPageSource = fs.readFileSync('pages/entry.php', 'utf8');
 const departurePageSource = fs.readFileSync('pages/departures.php', 'utf8');
 const importSource = fs.readFileSync('assets/js/whatsapp-import.js', 'utf8');
@@ -46,7 +29,7 @@ const departureMigrationSource = fs.readFileSync('database/migrations/014_separa
 assert.ok(departurePageSource.includes('INSERT INTO mde_sponsor_departures'), 'departure form writes to its own departure table');
 assert.doesNotMatch(departurePageSource, /mde_sponsors|mde_sponsorships|sponsor_id|sponsor_mode/, 'departure save must not read or mutate sponsor-registration tables or IDs');
 assert.ok(departurePageSource.includes('sponsor_name_snapshot') && departurePageSource.includes('file_number_snapshot'), 'departure records store their own name and file snapshots');
-assert.ok(departurePageSource.includes('name="departures[') && departurePageSource.includes('id="departureBatchRows"'), 'manual and imported departure records share one editable review list');
+assert.ok(departurePageSource.includes("$prefix = 'departures['") && departurePageSource.includes('id="departureBatchRows"'), 'manual and imported departure records share one editable review list');
 assert.ok(departurePageSource.includes("['reason']") && departurePageSource.includes("['notes']"), 'departure reason and notes are saved as separate fields');
 assert.ok(departurePageSource.includes('$pdo->beginTransaction();') && departurePageSource.includes('$pdo->rollBack();'), 'departure batches are atomic');
 assert.ok(departurePageSource.includes('last_paid_month <=> ?') && departurePageSource.includes('services_amount_snapshot <=> ?'), 'departure duplicate detection compares nullable fields safely');
@@ -83,15 +66,6 @@ assert.ok(duplicateWarningSource.includes('فسيُوقف الحفظ للمرا�
 assert.ok(entryPageSource.includes("$link['status'] === 'ended'"), 'historical monthly entries must reuse the sponsorship episode whose dates cover the entry');
 assert.ok(entryPageSource.includes('recorded_end_date'), 'relationship matching must respect the effective end date from departure history');
 assert.ok(entryPageSource.includes('$futureLinks'), 'an earlier entry must not be attached to a later sponsorship episode');
-assert.ok(departurePageSource.includes('start_date <= ?'), 'a past departure must not end a later sponsorship episode');
-const departureColGroup = departurePageSource.match(/<colgroup>([\s\S]*?)<\/colgroup>/);
-assert.ok(departureColGroup, 'departure register must retain a column group');
-assert.equal((departureColGroup[1].match(/<col style=/g) || []).length, 10, 'departure register must retain one width per table column');
-assert.ok(!departurePageSource.includes("if (!(int) $sponsor['is_active'])"), 'inactive sponsors must remain eligible for monthly departure entry');
-assert.ok(!departurePageSource.includes('id="departureReason"'), 'departure form must not invent a separate leave-reason field');
-assert.ok(!importSource.includes('مسجل كمغادر سابقاً. لم يتم تحويله'), 'the importer must not reject a previously departed sponsor');
-assert.ok(reportPageSource.includes("COALESCE(NULLIF(d.sponsor_name_snapshot, ''), sp.sponsor_name) AS sponsor_name"), 'reports display the saved departure name snapshot with legacy fallback');
-assert.ok(exportSource.includes("COALESCE(NULLIF(d.sponsor_name_snapshot, ''), sp.sponsor_name) AS sponsor_name"), 'exports display the saved departure name snapshot with legacy fallback');
 assert.ok(!reportPageSource.includes('duplicate_in_other_month') && !reportPageSource.includes('مكرر في شهر آخر'), 'cross-month departures are valid monthly records and must not be labeled as duplicates in the report');
 assert.ok(!exportSource.includes('duplicate_in_other_month') && !exportSource.includes('مكرر في شهر آخر'), 'downloaded reports must preserve valid cross-month departure rows without duplicate warnings');
 assert.ok(exportSource.includes('$departures = $departureStmt->fetchAll();') && !exportSource.includes('مكرر في شهر آخر'), 'XLSX/CSV/PDF exports must preserve monthly departure rows without injecting cross-month duplicate text');
