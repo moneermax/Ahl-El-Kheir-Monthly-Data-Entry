@@ -350,7 +350,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 foreach ($entryRows as $entry) mde_manage_delete_log($pdo, 'monthly_entry', (int) $entry['id'], $entry);
                 foreach ($donationRows as $donation) mde_manage_delete_log($pdo, 'donation', (int) $donation['id'], $donation);
-                foreach ($relationshipRows as $relationship) mde_manage_delete_log($pdo, 'sponsorship', (int) $relationship, $relationship);
+                foreach ($relationshipRows as $relationship) mde_manage_delete_log($pdo, 'sponsorship', (int) $relationship['id'], $relationship);
                 mde_manage_delete_log($pdo, 'sponsor', (int) $sponsorIdForDelete, $beforeSponsorDelete);
 
                 $pdo->prepare('DELETE FROM mde_monthly_sponsorship_entries WHERE sponsorship_id IN (SELECT id FROM mde_sponsorships WHERE sponsor_id = ?)')->execute([$sponsorIdForDelete]);
