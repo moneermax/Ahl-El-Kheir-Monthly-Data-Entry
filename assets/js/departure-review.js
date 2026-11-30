@@ -88,8 +88,8 @@
   list.replaceChildren();
   records.forEach((record, index) => {
    const card = newCard(index);
-   appendReview(card, record);
    list.append(card);
+   appendReview(card, record);
   });
   if (!records.length) list.append(newCard(0));
   reindex();
