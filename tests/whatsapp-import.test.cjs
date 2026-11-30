@@ -580,7 +580,7 @@ const attachedNumberDepartures = parser.splitDepartures([
   'السبب عدم الرد',
   'ما داخله قروب',
   'بتاريخ 30نوفمبر'
-].join('\\n'), '2026-11-30');
+].join('\n'), '2026-11-30');
 assert.equal(attachedNumberDepartures.length, 3);
 assert.deepEqual(Array.from(attachedNumberDepartures, r => r.sponsor), [
   'سجود سيف الدين بابكر',
