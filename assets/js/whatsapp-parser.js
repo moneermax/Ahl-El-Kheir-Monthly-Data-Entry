@@ -56,7 +56,7 @@ function entry(t,i,c){const fs=families(t),methods=values(t,L.entered),contact=v
 
 function departureHeader(line){
  const n=norm(line).replace(/[⛔*_]/gu,'').trim();
- return !n||/^(?:قائمة\s+)?(?:الغاء|إلغاء)\s+(?:الكفاله|الكفالة|كفاله|كفالة)(?:\s+.*)?$/u.test(n)||/^(?:قائمة\s+)?كفلاء\s+(?:طلعو|خرجوا|غادروا)(?:\s+.*)?$/u.test(n)||/^(?:السلام عليكم|السلام عليكم ورحمه الله وبركاته)$/u.test(n)||/^قائمه\s+الغاء\s+.+$/u.test(n);
+ return !n||/^(?:قائمة\s+)?(?:الغاء|إلغاء)\s+(?:الكفاله|الكفالة|كفاله|كفالة)(?:\s+.*)?$/u.test(n)||/^(?:قائمة\s+)?كفلاء\s+(?:طلعو|خرجوا|غادروا)(?:\s+.*)?$/u.test(n)||/^(?:لستة|قائمة)\s+(?:مغادرة|الغاء|إلغاء)(?:\s+.*)?$/u.test(n)||/^(?:السلام عليكم|السلام عليكم ورحمه الله وبركاته)$/u.test(n)||/^قائمه\s+الغاء\s+.+$/u.test(n);
 }
 function departureFileHeading(line){
  const n=norm(line);
@@ -176,7 +176,7 @@ function applyDepartureMonthContext(records,raw,contextDate){
 }
 function departureReasonLine(line){
  const n=norm(line);
- return /^(?:طلعت\s+بعجز|طلعت\s+بدون\s+عجز|اعتذر(?:ت)?(?:\s+عن)?\s+الكفاله|اعتذر(?:ت)?\s+لفتره|تأخر\s+السداد|تاخر\s+السداد|عدم\s+السداد|اختفاء(?:ها)?\s+وعدم\s+الرد|طلب\s+الالغاء)/u.test(n);
+ return /^(?:طلعت\s+بعجز|طلعت\s+بدون\s+عجز|اعتذر(?:ت)?(?:\s+.*)?|تأخر\s+السداد|تاخر\s+السداد|عدم\s+السداد|اختفاء(?:ها)?\s+وعدم\s+الرد|طلب\s+الالغاء)/u.test(n);
 }
 function departureReason(t){
  const explicit=value(t,L.reason);
