@@ -116,7 +116,7 @@ $departureStmt = $pdo->prepare("
         d.services_amount_snapshot, d.last_paid_month, d.reason, d.notes
  FROM mde_sponsor_departures d
  WHERE d.departure_date BETWEEN ? AND ?
- ORDER BY d.departure_date, d.sponsor_name_snapshot
+ ORDER BY d.id ASC
 ");
 $departureStmt->execute([$monthStart, $monthEnd]);
 $departures = $departureStmt->fetchAll();
