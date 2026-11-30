@@ -736,6 +736,7 @@ assert.equal(mixedStyleRecords[5].count, '', 'tree orphan count is not fabricate
 assert.equal(mixedStyleRecords[5].sponsorship, '2000', 'a single tree amount is sponsorship');
 assert.equal(mixedStyleRecords[5].services, '', 'an omitted tree service fee remains blank');
 assert.match(mixedStyleRecords[1].notes, /سبتمبر.*اكتوبر/, 'the source month range is retained in notes');
+console.log('MIXED_STYLE_DEBUG', JSON.stringify(mixedStyleRecords.map(r => ({sponsor:r.sponsor,warnings:r.warnings,unrecognizedLines:r.unrecognizedLines,notes:r.notes,reason:r.reason}))));
 assert.ok(mixedStyleRecords.every(r => r.warnings.length === 0), 'recognized source formats should not produce false unrecognized-line warnings');
 const mixedStyleWithoutFormDate = parser.splitDepartures(mixedStyleDeparture, '');
 assert.ok(mixedStyleWithoutFormDate.every(r => r.date === '2026-10-31'), 'the message date supplies the departure year when the form date is blank');
