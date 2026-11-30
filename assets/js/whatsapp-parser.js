@@ -129,7 +129,7 @@ function splitDepartures(raw,contextDate){
   if(departureHeader(line)){if(currentLines.length)flush();continue;}
   const numbered=line.match(numberedPattern);
   if(numbered&&departureNameLine(numbered[1])){flush();currentLines=[stripListNumber(line)];blankSinceContent=false;continue;}
-  if((currentTree||/🌳/u.test(line))&&departureNameLine(line)){flush();currentLines=[line];blankSinceContent=false;continue;}
+  if((currentTree||/🌳/u.test(line))&&departureNameLine(line)&&(!currentLines.length||blankSinceContent)){if(currentLines.length)flush();currentLines=[line];blankSinceContent=false;continue;}
   if(!currentLines.length){const name=departureNameLine(line);if(name){currentLines=[line];blankSinceContent=false;continue;}continue;}
   const possibleSponsor=departureNameLine(line);
   if(blankSinceContent&&possibleSponsor){flush();currentLines=[line];blankSinceContent=false;continue;}
@@ -212,13 +212,6 @@ function departureResidualNotes(t){
   return true;
  }).join(' | ');
 }
-function departureStandaloneAmount(t){
- for(const raw of String(t??'').split(/\r?\n/)){
-  const line=clean(raw);
-  if(/^[\d٠-٩۰-۹][\d٠-٩۰-۹,،٬. ]*$/u.test(line))return num(line);
- }
- return '';
-}
 function departure(t,i,c){
  const sponsorshipLabel=value(t,L.sponsorship),servicesLabel=value(t,L.services);
  const labelledPair=String(t??'').match(/(?:المبلغ|قيمة\s+الكفاله|قيمة\s+الكفالة|مبلغ\s+الكفاله|مبلغ\s+الكفالة)\s*[:=：-]?\s*([\d٠-٩۰-۹][\d٠-٩۰-۹.,،٬ ]*)\s*\/\s*([\d٠-٩۰-۹][\d٠-٩۰-۹.,،٬ ]*)(?!\s*\/)/u);
@@ -227,7 +220,7 @@ function departure(t,i,c){
  const residual=departureResidualNotes(t),explicitNotes=value(t,L.notes),lastPaidRaw=value(t,L.lastPaid);
  const lastPaidMonths=(norm(lastPaidRaw).match(/يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر/gu)||[]);
  const preservedLastPaid=lastPaidMonths.length>1&&!residual.includes(lastPaidRaw)?'آخر سداد كما ورد: '+lastPaidRaw:'';
- const r={i,sponsor:departureNameLine(String(t??'').split(/\r?\n/).find(line=>line.trim())||'')||sponsor(t),file:departureFileValue(t),date:parseDate(value(t,L.departureDate),c)||monthNameDate(t,c),lastPaid:monthWithContext(lastPaidRaw,c),count:num(value(t,L.count))||(/(?:^|[\\s/])يتيم(?:\\s|$)/u.test(norm(t))?'1':''),sponsorship:num(sponsorshipLabel||(pair?pair[1]:'')||leadingNum(t,'كفاله')||(entryTreeMarker(t)?departureStandaloneAmount(t):'')),services:num(servicesLabel||(pair?pair[2]:''))||leadingNum(t,'خدمات'),entered:values(t,L.entered).at(-1)||'',supervisor:supervisor(t),reason:departureReason(t),notes:[explicitNotes,residual,preservedLastPaid].filter(Boolean).join(' | '),type:entryTreeMarker(t)?'tree':'individual',phone:value(t,L.phone),address:value(t,L.address),sponsorNotes:value(t,['ملاحظات عن الكفيل','ملاحظات الكفيل']),raw:String(t??''),unrecognizedLines:unrecognizedLines(t).filter(line=>!departureResidualNotes(t).split(' | ').includes(line))};;
+ const r={i,sponsor:departureNameLine(String(t??'').split(/\r?\n/).find(line=>line.trim())||'')||sponsor(t),file:departureFileValue(t),date:parseDate(value(t,L.departureDate),c)||monthNameDate(t,c),lastPaid:monthWithContext(lastPaidRaw,c),count:num(value(t,L.count))||(/(?:^|[\\s/])يتيم(?:\\s|$)/u.test(norm(t))?'1':''),sponsorship:num(sponsorshipLabel||(pair?pair[1]:'')||leadingNum(t,'كفاله')),services:num(servicesLabel||(pair?pair[2]:''))||leadingNum(t,'خدمات'),entered:values(t,L.entered).at(-1)||'',supervisor:supervisor(t),reason:departureReason(t),notes:[explicitNotes,residual,preservedLastPaid].filter(Boolean).join(' | '),type:entryTreeMarker(t)?'tree':'individual',phone:value(t,L.phone),address:value(t,L.address),sponsorNotes:value(t,['ملاحظات عن الكفيل','ملاحظات الكفيل']),raw:String(t??''),unrecognizedLines:unrecognizedLines(t).filter(line=>!departureResidualNotes(t).split(' | ').includes(line))};;
  r.warnings=[];if(!r.sponsor)r.warnings.push('اسم الكفيل غير واضح');if(!r.date)r.warnings.push('تاريخ المغادرة غير محسوم');if(r.sponsorship==='')r.warnings.push('قيمة الكفالة غير واضحة؛ أدخلها قبل الحفظ');if(!r.lastPaid&&/اخر\s+سداد|آخر\s+سداد/u.test(norm(t)))r.warnings.push('آخر سداد غير محسوم؛ راجع الشهر يدوياً');if(r.unrecognizedLines.length)r.warnings.push('أسطر غير مصنفة وتحتاج مراجعة: '+r.unrecognizedLines.join(' / '));return r;
 }
 function hasMotherNames(r){return!!(r&&Array.isArray(r.families)&&r.families.length&&r.families.every(f=>String(f.mother||'').trim()!==''));}
