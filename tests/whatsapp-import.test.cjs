@@ -32,7 +32,9 @@ assert.ok(departurePageSource.includes('sponsor_name_snapshot') && departurePage
 assert.ok(departurePageSource.includes("$prefix = 'departures['") && departurePageSource.includes('id="departureBatchRows"'), 'manual and imported departure records share one editable spreadsheet table');
 assert.ok(departurePageSource.includes("['reason']") && departurePageSource.includes("['notes']"), 'departure reason and notes are saved as separate fields');
 assert.ok(departurePageSource.includes('$pdo->beginTransaction();') && departurePageSource.includes('$pdo->rollBack();'), 'departure batches are atomic');
-assert.ok(departurePageSource.includes('last_paid_month <=> ?') && departurePageSource.includes('services_amount_snapshot <=> ?'), 'departure duplicate detection compares nullable fields safely');
+assert.ok(departurePageSource.includes('AND departure_date = ?') && departurePageSource.includes('SELECT id, sponsor_name_snapshot, file_number_snapshot'), 'departure conflict detection matches the same sponsor name and exact departure date, then loads the existing record');
+assert.ok(departurePageSource.includes('name="departure_search"') && departurePageSource.includes('البحث في سجلات المغادرة السابقة'), 'departure page provides search across existing departure records');
+assert.ok(departurePageSource.includes("$action === 'replace'") && departurePageSource.includes("$action === 'keep'") && departurePageSource.includes('INSERT INTO mde_change_log'), 'departure conflicts can be kept or replaced with an audit snapshot');
 assert.ok(!manageSource.includes('mde_sponsor_departures'), 'deleting or managing a sponsor must not delete or depend on departure records');
 assert.ok(departureMigrationSource.includes('DROP FOREIGN KEY fk_mde_departures_sponsor') && departureMigrationSource.includes('DROP COLUMN sponsor_id'), 'migration 014 removes the database relationship to sponsor registration');
 const departureTable = schemaSource.slice(schemaSource.indexOf('CREATE TABLE IF NOT EXISTS mde_sponsor_departures'), schemaSource.indexOf('-- Stores before/after snapshots'));
