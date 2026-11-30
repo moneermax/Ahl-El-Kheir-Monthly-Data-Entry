@@ -21,12 +21,12 @@ function clearPerson(select) { if(!select)return; select.value=''; const root=se
 function normalizeName(value) {
  return String(value||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\u0640/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 }
-function matchingSponsorOptions(select,name) {
+function matchingOptions(select,name) {
  if(!select||!name)return [];
  const wanted=normalizeName(name);
  return [...select.options].filter(option=>option.value&&!option.disabled&&normalizeName(option.textContent.replace(/—.*$/,'').trim())===wanted);
 }
-window.MDEWhatsAppImportHelpers={matchingSponsorOptions,normalizePersonnelName};
+window.MDEWhatsAppImportHelpers={normalizePersonnelName};
 function normalizePersonnelName(name) { const normalized=normalizeName(name); return normalized==='هناء خلف الله'?'هناء':normalized; }
 function choose(select,name) {
  if (!select || !name) return false;
@@ -48,7 +48,7 @@ function choose(select,name) {
   select.dispatchEvent(new Event('change',{bubbles:true}));
   return true;
  }
- const matches=matchingSponsorOptions(select,name);
+ const matches=matchingOptions(select,name);
  if(matches.length!==1)return false;
  select.value=matches[0].value;
  select.dispatchEvent(new Event('change',{bubbles:true}));
