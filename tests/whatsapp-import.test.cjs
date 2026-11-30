@@ -553,6 +553,45 @@ assert.equal(groupedRecords[3].type, 'tree');
 assert.equal(groupedRecords[3].count, '', 'tree orphan count remains blank when the source omits it');
 assert.ok(groupedRecords.every(r => r.date === '2026-10-31'));
 
+// Numbered departure names may be pasted with the sequence number attached
+// directly to the first Arabic letter (for example: 1سجود).
+const attachedNumberDepartures = parser.splitDepartures([
+  'الغاء كفاله ❌',
+  'ملف 25',
+  '1سجود سيف الدين بابكر',
+  'يتيم 1',
+  '20000كفاله',
+  '2000خدمات',
+  'آخر دفعيه أكتوبر',
+  'السبب ما قدرت توفر المبلغ',
+  'داخله قروب فرصه',
+  '2.شذي عبدالله سليمان',
+  'الايتام 2',
+  '20000كفاله',
+  '2000خدمات',
+  'آخر دفعيه أكتوبر',
+  'ماداخله قروب',
+  'السبب التواصل مع الكفيله سعاد كمال ومافي رد علي السداد',
+  '3.سلمي حسن خليفه',
+  'يتيم 1',
+  '10000كفاله',
+  '1000خدمات',
+  'آخر دفعيه أكتوبر',
+  'السبب عدم الرد',
+  'ما داخله قروب',
+  'بتاريخ 30نوفمبر'
+].join('\\n'), '2026-11-30');
+assert.equal(attachedNumberDepartures.length, 3);
+assert.deepEqual(Array.from(attachedNumberDepartures, r => r.sponsor), [
+  'سجود سيف الدين بابكر',
+  'شذي عبدالله سليمان',
+  'سلمي حسن خليفه'
+]);
+assert.deepEqual(Array.from(attachedNumberDepartures, r => r.file), ['25', '25', '25']);
+assert.deepEqual(Array.from(attachedNumberDepartures, r => r.sponsorship), ['20000', '20000', '10000']);
+assert.deepEqual(Array.from(attachedNumberDepartures, r => r.services), ['2000', '2000', '1000']);
+assert.ok(attachedNumberDepartures.every(r => r.date === '2026-11-30'));
+
 // A single cancellation message must ignore its title/file heading and find
 // the actual sponsor name; "ملف 2024" is retained as the supplied file value.
 const departurePayload = parser.buildDepartureFormPayload({
