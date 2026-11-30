@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/reference_options.php';
+require_once __DIR__ . '/../includes/arabic_search.php';
 
 $error = '';
 $conflict = null;
@@ -13,16 +14,19 @@ if (!is_array($oldRows) || !$oldRows) $oldRows = [[]];
 $departureSearch = trim((string) ($_GET['departure_search'] ?? ''));
 $existingDepartures = [];
 if ($departureSearch !== '') {
+    $normalizedNameSearch = mde_normalize_arabic_search($departureSearch);
+    $nameLike = '%' . $normalizedNameSearch . '%';
+    $fileLike = '%' . trim($departureSearch) . '%';
     $searchStmt = $pdo->prepare(
         "SELECT id, sponsor_name_snapshot, file_number_snapshot, departure_date,
                 last_paid_month, orphan_count_snapshot, sponsorship_amount_snapshot,
                 services_amount_snapshot, entered_by, supervisor_name, reason, notes
          FROM mde_sponsor_departures
-         WHERE sponsor_name_snapshot LIKE ? OR file_number_snapshot LIKE ?
+         WHERE REPLACE(REPLACE(REPLACE(REPLACE(sponsor_name_snapshot, 'أ', 'ا'), 'إ', 'ا'), 'آ', 'ا'), 'ٱ', 'ا') LIKE ?
+            OR file_number_snapshot LIKE ?
          ORDER BY departure_date DESC, id DESC LIMIT 100"
     );
-    $like = '%' . $departureSearch . '%';
-    $searchStmt->execute([$like, $like]);
+    $searchStmt->execute([$nameLike, $fileLike]);
     $existingDepartures = $searchStmt->fetchAll();
 }
 
