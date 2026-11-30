@@ -589,6 +589,13 @@ assert.deepEqual(Array.from(attachedNumberDepartures, r => r.sponsor), [
 ]);
 assert.deepEqual(Array.from(attachedNumberDepartures, r => r.file), ['25', '25', '25']);
 assert.ok(attachedNumberDepartures.every(r => r.date === '2026-11-30'));
+assert.deepEqual(Array.from(attachedNumberDepartures, r => r.count), ['1', '2', '1'], 'bare يتيم / الايتام labels followed by counts populate the orphan-count field');
+assert.deepEqual(Array.from(attachedNumberDepartures, r => r.sponsorship), ['20000', '20000', '10000'], 'compact amounts written before كفاله populate sponsorship');
+assert.deepEqual(Array.from(attachedNumberDepartures, r => r.services), ['2000', '2000', '1000'], 'compact amounts written before خدمات populate services');
+assert.deepEqual(Array.from(attachedNumberDepartures, r => r.lastPaid), ['2026-10', '2026-10', '2026-10'], 'آخر دفعيه month wording populates the last-payment field');
+assert.equal(attachedNumberDepartures[0].notes, 'داخله قروب فرصه', 'recognized count, amounts and last-payment month are not duplicated in notes; group status remains a note');
+assert.equal(attachedNumberDepartures[1].notes, 'ماداخله قروب', 'negative group status remains a note');
+assert.equal(attachedNumberDepartures[2].notes, 'ما داخله قروب', 'spaced negative group status remains a note');
 
 // A single cancellation message must ignore its title/file heading and find
 // the actual sponsor name; "ملف 2024" is retained as the supplied file value.
