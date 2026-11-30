@@ -56,7 +56,7 @@ function entry(t,i,c){const fs=families(t),methods=values(t,L.entered),contact=v
 
 function departureHeader(line){
  const n=norm(line).replace(/[⛔*_]/gu,'').trim();
- return !n||/^(?:قائمة\s+)?(?:الغاء|إلغاء)\s+(?:الكفاله|الكفالة|كفاله|كفالة)(?:\s+.*)?$/u.test(n)||/^(?:قائمة\s+)?كفلاء\s+(?:طلعو|خرجوا|غادروا)(?:\s+.*)?$/u.test(n)||/^(?:لسته|قائمه)\s+(?:مغادره|الغاء)(?:\s+.*)?$/u.test(n)||/^(?:السلام عليكم|السلام عليكم ورحمه الله وبركاته)$/u.test(n)||/^قائمه\s+الغاء\s+.+$/u.test(n);
+ return !n||/^(?:قائمه\s+)?الغاء\s+(?:الكفاله|كفاله)(?:\s+.*)?$/u.test(n)||/^(?:قائمه\s+)?كفلاء\s+(?:طلعو|خرجوا|غادروا)(?:\s+.*)?$/u.test(n)||/^(?:لسته|قائمه)\s+(?:مغادره|الغاء)(?:\s+.*)?$/u.test(n)||/^(?:السلام عليكم|السلام عليكم ورحمه الله وبركاته)$/u.test(n)||/^قائمه\s+الغاء\s+.+$/u.test(n);
 }
 function departureFileHeading(line){
  const n=norm(line);
