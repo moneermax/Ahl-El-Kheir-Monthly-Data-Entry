@@ -111,18 +111,12 @@ unset($sponsor);
 $sponsors = array_values($sponsors);
 
 $departureStmt = $pdo->prepare("
- SELECT d.file_number_snapshot, COALESCE(NULLIF(d.sponsor_name_snapshot, ''), sp.sponsor_name) AS sponsor_name, d.departure_date,
+ SELECT d.file_number_snapshot, d.sponsor_name_snapshot AS sponsor_name, d.departure_date,
         d.orphan_count_snapshot, d.sponsorship_amount_snapshot,
-        d.services_amount_snapshot, d.last_paid_month,
-        CASE
-          WHEN NULLIF(d.reason, '') IS NULL THEN COALESCE(d.notes, '')
-          WHEN NULLIF(d.notes, '') IS NULL THEN CONCAT('السبب: ', d.reason)
-          ELSE CONCAT('السبب: ', d.reason, ' | ', d.notes)
-        END AS notes
+        d.services_amount_snapshot, d.last_paid_month, d.reason, d.notes
  FROM mde_sponsor_departures d
- JOIN mde_sponsors sp ON sp.id = d.sponsor_id
  WHERE d.departure_date BETWEEN ? AND ?
- ORDER BY d.departure_date, sp.sponsor_name
+ ORDER BY d.departure_date, d.sponsor_name_snapshot
 ");
 $departureStmt->execute([$monthStart, $monthEnd]);
 $departures = $departureStmt->fetchAll();
@@ -136,7 +130,7 @@ $amountText = static fn(mixed $value): string => number_format((int) $value);
 $escape = static fn(mixed $value): string => htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
 $newHeaders = ['الرقم','إسم الكفيل','تاريخ الانضمام','إسم الأم','إسم اليتيم','قيمة الكفالة','الخدمات','نوع التبرع','قيمة التبرع','بواسطة','المشرف','ملاحظات'];
-$departureHeaders = ['الرقم','ملف','إسم الكفيل','تاريخ المغادرة','عدد الأيتام','قيمة الكفالة','خدمات','آخر سداد','ملاحظات'];
+$departureHeaders = ['الرقم','ملف','إسم الكفيل','تاريخ المغادرة','عدد الأيتام','قيمة الكفالة','خدمات','آخر سداد','سبب المغادرة','ملاحظات'];
 $newFlatRows = [];
 $serial = 0;
 foreach ($sponsors as $sponsor) {
@@ -156,7 +150,7 @@ foreach ($departures as $i => $row) {
         $i + 1, $row['file_number_snapshot'], $row['sponsor_name'],
         $dateText($row['departure_date']), $row['orphan_count_snapshot'] === null ? '' : (int) $row['orphan_count_snapshot'],
         (int) $row['sponsorship_amount_snapshot'], $row['services_amount_snapshot'] === null ? '' : (int) $row['services_amount_snapshot'],
-        $row['last_paid_month'], $row['notes'],
+        $row['last_paid_month'], $row['reason'], $row['notes'],
     ];
 }
 
@@ -186,7 +180,7 @@ if ($format === 'csv') {
         foreach ($departureFlatRows as $row) fputcsv($out, array_map($csvSafe, $row));
         $departureTotalSponsorship = array_sum(array_column($departureFlatRows, 5));
         $departureTotalServices = array_sum(array_column($departureFlatRows, 6));
-        fputcsv($out, array_map($csvSafe, ['', '', '', '', 'الإجمالي', $departureTotalSponsorship, $departureTotalServices, '', '']));
+        fputcsv($out, array_map($csvSafe, ['', '', '', '', 'الإجمالي', $departureTotalSponsorship, $departureTotalServices, '', '', '']));
     }
     fclose($out);
     exit;
@@ -234,7 +228,7 @@ foreach ($departureFlatRows as $row) {
 }
 $departureTotalSponsorship = array_sum(array_column($departureFlatRows, 5));
 $departureTotalServices = array_sum(array_column($departureFlatRows, 6));
-$html .= '<tr style="font-weight:bold;background-color:#e2f0e6"><td colspan="5">الإجمالي</td><td>' . $amountText($departureTotalSponsorship) . '</td><td>' . $amountText($departureTotalServices) . '</td><td colspan="2"></td></tr></table>';
+$html .= '<tr style="font-weight:bold;background-color:#e2f0e6"><td colspan="5">الإجمالي</td><td>' . $amountText($departureTotalSponsorship) . '</td><td>' . $amountText($departureTotalServices) . '</td><td colspan="3"></td></tr></table>';
 }
 $pdf->writeHTML($html, true, false, true, false, '');
 $pdf->Output('monthly-' . $reportType . '-' . $filenameMonth . '.pdf', 'D');
