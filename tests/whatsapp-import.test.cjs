@@ -38,27 +38,30 @@ assert.ok(entryPageSource.includes('id="sponsorName"') && entryPageSource.includ
 assert.ok(entryPageSource.includes('$sponsorMatches = $findSponsorStmt->fetchAll();'), 'entry save must resolve sponsor masters from the exact editable name');
 assert.ok(entryPageSource.includes('if (count($sponsorMatches) > 1)') && entryPageSource.includes('count($fileMatches) !== 1'), 'duplicate sponsor names must require a file number that selects exactly one master record');
 assert.ok(entryPageSource.includes('لم يتم اختيار أي سجل تلقائياً ولم يتم إنشاء كفيل جديد'), 'ambiguous sponsor matches must fail safely instead of guessing or creating a duplicate master');
-assert.ok(departurePageSource.includes('سجل #<?= (int) $s[\'id\'] ?>'), 'departure sponsor options must expose a stable record identifier when names repeat');
-assert.ok(departurePageSource.includes("isset($_POST['departure_batch'])"), 'departure page must accept a multi-row batch submission');
-assert.ok(departurePageSource.includes('foreach ($rows as $index => $row)'), 'every submitted departure row must be validated and persisted separately');
-assert.ok(departurePageSource.includes('$pdo->beginTransaction();') && departurePageSource.includes('$pdo->rollBack();'), 'departure batches must be atomic');
-assert.ok(departurePageSource.includes('last_paid_month <=> ?') && departurePageSource.includes('services_amount_snapshot <=> ?'), 'departure duplicate detection compares nullable fields rather than treating blanks as zero');
-assert.ok(departurePageSource.includes('AND departure_date = ?') && departurePageSource.includes('sponsorship_amount_snapshot = ?') && departurePageSource.includes('COALESCE(notes,'), 'duplicate protection is scoped to exact same-date full records');
-assert.ok(!departurePageSource.includes('$processedSponsorIds'), 'different departure records for the same sponsor are not rejected merely because the sponsor ID repeats');
-assert.ok(departurePageSource.includes('$sponsorDepartureDates[$sponsorId]') && departurePageSource.includes('$effectiveDepartureDate'), 'multiple valid records for one sponsor close active sponsorships using the earliest date in the batch');
-assert.ok(departurePageSource.includes('INSERT INTO mde_sponsor_departures'), 'each batch row must create an independent departure record');
-assert.ok(departurePageSource.includes('id="departureBatchRows"'), 'departure page must render editable per-sponsor batch rows');
-assert.ok(departurePageSource.includes('name="sponsor_name_snapshot"') && departurePageSource.includes('id="departureSponsorName"'), 'departure name is editable and saved as a per-departure snapshot');
-assert.ok(departurePageSource.includes('sponsor_name_snapshot, file_number_snapshot'), 'departure save persists the edited name snapshot');
-assert.ok(importSource.includes('function renderDepartureBatch(batchRecords)'), 'WhatsApp importer must populate every parsed departure in the batch editor');
-assert.ok(importSource.includes("name(index,'sponsor_id')") && importSource.includes("name(index,'sponsor_name_snapshot')"), 'batch rows submit master ID and editable name snapshot');
-assert.ok(importSource.includes("name(index,'sponsor_mode')") && importSource.includes("'new_sponsor_name'") && importSource.includes("name(index,'new_sponsor_type')"), 'each batch record can explicitly select an existing sponsor or create a new sponsor with a type');
-assert.ok(importSource.includes("const name=(index,field)=>'departures['+index+']['+field+']';") && importSource.includes("add(f.date,'departure_date','date','تاريخ المغادرة')"), 'each batch row submits its departure date using the indexed departures field name');
-assert.ok(importSource.includes('function resolveDepartureSponsor('), 'departure matching resolves name and file number without a visible sponsor menu');
-assert.ok(importSource.includes('الاسم موجود لأكثر من كفيل'), 'ambiguous same-name records require a unique file number');
-assert.ok(!importSource.includes('رقم الملف في الرسالة لا يطابق رقم الملف المسجل؛ راجع الاختيار'), 'a unique name match is not rejected for a differing file number');
-assert.ok(!importSource.includes('سيُحفظ الاسم ورقم الملف في سجل المغادرة فقط.'), 'the test-only departure snapshot hint must not be shown');
-assert.ok(importSource.includes("hint.textContent=result.message||'';hint.hidden=!result.message"), 'departure resolution hints appear only when there is an actual matching issue');
+const departureImportSource = fs.readFileSync('assets/js/departure-import.js', 'utf8');
+const departureReviewSource = fs.readFileSync('assets/js/departure-review.js', 'utf8');
+const manageSource = fs.readFileSync('pages/manage.php', 'utf8');
+const schemaSource = fs.readFileSync('database/schema.sql', 'utf8');
+const departureMigrationSource = fs.readFileSync('database/migrations/014_separate_departure_workflow.sql', 'utf8');
+assert.ok(departurePageSource.includes('INSERT INTO mde_sponsor_departures'), 'departure form writes to its own departure table');
+assert.doesNotMatch(departurePageSource, /mde_sponsors|mde_sponsorships|sponsor_id|sponsor_mode/, 'departure save must not read or mutate sponsor-registration tables or IDs');
+assert.ok(departurePageSource.includes('sponsor_name_snapshot') && departurePageSource.includes('file_number_snapshot'), 'departure records store their own name and file snapshots');
+assert.ok(departurePageSource.includes('name="departures[') && departurePageSource.includes('id="departureBatchRows"'), 'manual and imported departure records share one editable review list');
+assert.ok(departurePageSource.includes("['reason']") && departurePageSource.includes("['notes']"), 'departure reason and notes are saved as separate fields');
+assert.ok(departurePageSource.includes('$pdo->beginTransaction();') && departurePageSource.includes('$pdo->rollBack();'), 'departure batches are atomic');
+assert.ok(departurePageSource.includes('last_paid_month <=> ?') && departurePageSource.includes('services_amount_snapshot <=> ?'), 'departure duplicate detection compares nullable fields safely');
+assert.ok(!manageSource.includes('mde_sponsor_departures'), 'deleting or managing a sponsor must not delete or depend on departure records');
+assert.ok(departureMigrationSource.includes('DROP FOREIGN KEY fk_mde_departures_sponsor') && departureMigrationSource.includes('DROP COLUMN sponsor_id'), 'migration 014 removes the database relationship to sponsor registration');
+const departureTable = schemaSource.slice(schemaSource.indexOf('CREATE TABLE IF NOT EXISTS mde_sponsor_departures'), schemaSource.indexOf('-- Stores before/after snapshots'));
+assert.ok(departureTable.includes('sponsor_name_snapshot VARCHAR(255) NOT NULL') && !departureTable.includes('sponsor_id'), 'fresh schemas store departures independently using required snapshots');
+assert.ok(reportPageSource.includes('d.reason, d.notes') && reportPageSource.includes('سبب المغادرة'), 'on-screen departure reports display reason and notes separately');
+assert.ok(exportSource.includes('d.reason, d.notes') && exportSource.includes("'سبب المغادرة'"), 'CSV and PDF exports display reason and notes separately');
+assert.ok(fs.readFileSync('includes/xlsx_template_export.php', 'utf8').includes("$row['reason'] ?? ''"), 'Excel export has a separate reason column');
+assert.ok(departureImportSource.includes('MDEDepartureReview.replace(records)') && departureImportSource.includes('whatsappLoadDepartures'), 'one action loads every parsed departure into the shared review list');
+assert.doesNotMatch(departureImportSource, /sponsor_id|mde_sponsors|resolveDepartureSponsor/, 'departure importer must not match against sponsor registration');
+assert.ok(departureReviewSource.includes("setField(card, 'reason', fields.reason)") && departureReviewSource.includes("setField(card, 'notes', fields.notes)"), 'review cards keep reason and notes in distinct inputs');
+assert.ok(!departurePageSource.includes('إنهاء الكفالات النشطة') && !departurePageSource.includes('تسجيل كفيل جديد'), 'departure UI does not claim to end or create sponsor registrations');
+assert.ok(!reportPageSource.includes('JOIN mde_sponsors') && !exportSource.includes('JOIN mde_sponsors'), 'departure reports and exports do not join sponsor registration');
 
 assert.ok(importSource.includes("success=set($('#sponsorName'),value)"), 'entry WhatsApp import must populate the editable sponsor name directly');
 assert.ok(importSource.includes("const fileInput=$('#entryForm').elements.file_number"), 'entry WhatsApp import must populate the editable file-number field without sponsor dropdown resolution');
@@ -581,8 +584,8 @@ const departurePayload = parser.buildDepartureFormPayload({
   notes: 'ما داخل قروب', entered: 'مها', supervisor: 'هبه', type: 'individual'
 });
 assert.equal(departurePayload.fields.sponsor, 'انس فتح الرحمن احمد محمد');
-assert.equal(departurePayload.notes, 'عدم تواجده في الواتس والاتصال | ما داخل قروب', 'source reason must be retained without a label prefix');
-assert.ok(!departurePayload.notes.includes('السبب كما ورد:'), 'departure notes must not add an explanatory prefix');
+assert.equal(departurePayload.fields.reason, 'عدم تواجده في الواتس والاتصال', 'source reason is stored in its own field');
+assert.equal(departurePayload.fields.notes, 'ما داخل قروب', 'supplementary notes remain separate from the reason');
 
 const groupMentionDeparture = parser.departure('انس فتح الرحمن احمد محمد\nملف 24\nداخل قروب الشجرة رجال 🌳\nتاريخ المغادرة: 31/10/2026\nعدد الأيتام: 1\nآخر سداد: سبتمبر', 0, '2026-11-04');
 assert.equal(groupMentionDeparture.type, 'individual', 'a tree-group note, even with a decorative tree emoji, must not reclassify an individual departure');
@@ -992,18 +995,178 @@ const inlineDepartureReason = parser.departure([
 ].join('\n'), 0, '2026-10-31');
 assert.equal(inlineDepartureReason.reason, 'عايز مهله لحين توفر المال وسيسدد');
 assert.equal(inlineDepartureReason.notes, 'ما داخل قروب', 'text before an inline reason remains a note without duplicating the reason');
-assert.equal(parser.buildDepartureFormPayload(inlineDepartureReason).notes, 'عايز مهله لحين توفر المال وسيسدد | ما داخل قروب');
+assert.equal(parser.buildDepartureFormPayload(inlineDepartureReason).fields.reason, 'عايز مهله لحين توفر المال وسيسدد');
+assert.equal(parser.buildDepartureFormPayload(inlineDepartureReason).fields.notes, 'ما داخل قروب');
 
 
 // Responsive departure review must use the existing page style and fit the viewport.
 const indexSource = fs.readFileSync('index.php', 'utf8');
-assert.ok(indexSource.includes('.departure-register-wrap{overflow:visible}'), 'departure single-record register must not use horizontal scrolling');
-assert.ok(indexSource.includes('.departure-batch-wrap{overflow:visible}'), 'departure batch wrapper must not use horizontal scrolling');
-assert.ok(indexSource.includes('#departureRegister td::before{content:attr(data-label)'), 'single departure fields become labelled stacked fields on narrow screens');
-assert.ok(indexSource.includes('.departure-batch-table tr{display:grid;'), 'batch departures become stacked review cards on narrow screens');
-assert.ok(!indexSource.includes('.departure-register{min-width:1280px}'), 'departure register must not force a 1280px minimum width');
-assert.ok(!indexSource.includes('.departure-batch-table{min-width:1180px'), 'departure batch must not force a 1180px minimum width');
-assert.ok(importSource.includes('td.dataset.label=label'), 'dynamic batch fields expose labels for their responsive card layout');
-assert.ok(importSource.includes("row.querySelectorAll('[name]')") && importSource.includes("/^departures\\[\\d+\\]/"), 'removing a batch card reindexes all submitted field names as well as the visible row numbers');
+assert.ok(indexSource.includes('.departure-review-card{') && indexSource.includes('.departure-card-grid{display:grid;'), 'departure review uses responsive card layouts');
+assert.ok(indexSource.includes('@media(max-width:575.98px){.departure-card-grid{grid-template-columns:minmax(0,1fr)}}'), 'departure cards stack to one column on phones');
+assert.ok(departureReviewSource.includes("field.name.replace(/^departures\\[\\d+\\]/"), 'removing or adding cards keeps submitted row indexes consistent');
+
+
+const departureRegressionFixtures = [
+{
+ expected: ['كنوز الطيب ابراهيم'],
+ raw: `المشرفة ميادة الحبر الامين
+لستة مغادرة نوفمبر
+⛔
+ملف حرف ص ض ط ظ ق ف ك ل نساء
+1/كنوز الطيب ابراهيم
+عدد الايتام1
+كفالة 10000
+خدمات 2000
+طلعت بعجز 18000كفالة
+4000خدمات
+(السبب اختفاءها وعدم الرد وعدم سداد متبقي اكتوبر ونوفمبر)
+ملف 26
+تم ازالتها من القروب اليوم
+30/11/2026`
+},
+{
+ expected: ['ايمان سرالختم محمد','اسراء السر ادريس','ابتهال عبدالله محمد','اسراء احمد محمد','ايمان فتحي علي','اماني أحمد عبدالله'],
+ raw: `المشرفة ميادة الحبر ⛔
+لستة مغادرة نوفمبر
+ملف الالف نساء
+1/ ايمان سرالختم محمد
+عدد الايتام1
+كفالة 10000
+خدمات 2000
+طلعت بعجز عدم سداد اكتوبر ونوفمبر
+ملف26
+(موجودة في القروب حااديها فرصة)
+2/اسراء السر ادريس
+عدد الايتام1
+كفالة10000
+خدمات 2000
+طلعت بدون عجز
+ملف26
+(السبب عدم انتظام وعدم جدية)
+ماموجودة في القروب
+3/ابتهال عبدالله محمد
+عدد الايتام1
+كفالة 10000
+خدمات 2000
+طلعت بدون عجز
+ملف 26
+تمت ازالتها من القروب
+4/اسراء احمد محمد
+عدد الايتام1
+كفالة 20000
+خدمات 2000
+طلعت بدون عجز
+ملف 25
+(السبب مابقدرو يكملو)
+ماموجودة في القروب
+5/ايمان فتحي علي
+كفالة5000
+طلعت بعجز عدم سداد سداد اكتوبر ونوفمبر
+موجودة في القروب حااديها فرصة
+ملف25
+6/اماني أحمد عبدالله
+عدد الايتام1
+كفالة 38000
+خدمات 2000
+ملف 24
+طلعت بعجز شهر أكتوبر ونوفمبر
+ماموجودة في القروب
+30/11/2026`
+},
+{
+ expected: ['عبد الله بخيت البشير','عز الدين عوض الكريم فضل','عاصم محمد سليمان'],
+ raw: `⛔الغاء كفالة⛔
+ملف العين والغين رجال
+ملف 2026
+عبد الله بخيت البشير
+كفاله10.000
+خدمات2000
+اخر سداد سبتمبر
+السبب عندو مشكله في التحويل
+داخل قروب ح اديو فرصة
+🌸🌸
+ملف 2025
+عز الدين عوض الكريم فضل
+كفالة20.000
+خدمات10.000
+اخر سداد سبتمبر
+داخل قروب ح اديو فرصة
+🌸🌸
+ملف 2024
+عاصم محمد سليمان
+كفالة20.000
+خدمات 2000
+السبب مافيش في الخلا التلفون مع صاحبو
+اخر سداد سبتمبر
+داخل قروب ح اديو فرصة
+30/ 11/ 2026`
+},
+{
+ expected: ['هالة تاج السر محمد'],
+ raw: `⛔الغاء كفالة⛔
+ملف الهاء
+ملف 2025
+هالة تاج السر محمد
+كفالة10.000
+خدمات2000
+اخر سداد سبتمبر
+السبب عدم الرد
+ماداخلة قروب
+30/ 11/ 2026`
+},
+{
+ expected: ['نهال عبد الرحمن إسماعيل'],
+ raw: `إلغاء كفالة ⛔
+ملف 24
+نهال عبد الرحمن إسماعيل
+عدد الأيتام 1
+كفالة 10000
+خدمات 2000
+اخر سداد اكتوبر
+السبب حاليا انها شغلها وقف
+التاريخ30/11/2026`
+},
+{
+ expected: ['روان البنان عبدالله فضل','تماضر محمد صالح ناصر'],
+ raw: `الغاء كفالة ⛔
+١.روان البنان عبدالله فضل
+ملف 26
+عدد الأيتام 1
+كفالة 10000/ خدمات 2000
+اخر سداد سبتمبر
+اعتذرت ظروفة جايطة
+ح ازيلة من القروب
+⛔
+٢.تماضر محمد صالح ناصر
+ملف 24
+عدد الأيتام 1
+كفالة 20000/ خدمات 1000
+اخر سداد سبتمبر
+ح تسدد بداية الشهر
+موجودة ح اديها فرصة
+30/11/2026`
+},
+{
+ expected: ['تسنيم احمد محمد الحسن'],
+ raw: `كفالة ⛔
+١.تسنيم احمد محمد الحسن
+ملف 25
+عدد الأيتام 1
+كفالة 20000/ خدمات 2000
+اخر سداد نوفمبر من غير عجز
+اعتذرت لفترة وح ترجع تواصل
+القروب ما موجودة
+30/11/2026`
+}
+];
+const departureFixtureRecords = departureRegressionFixtures.flatMap(fixture => parser.splitDepartures(fixture.raw, ''));
+assert.equal(departureFixtureRecords.length, 15, 'all seven user-supplied departure messages must produce 15 separate records');
+assert.deepEqual(Array.from(departureFixtureRecords, record => record.sponsor), departureRegressionFixtures.flatMap(fixture => fixture.expected), 'departure boundaries and Arabic numbering preserve all 15 names in source order');
+assert.ok(departureFixtureRecords.every(record => record.date === '2026-11-30'), 'the shared departure date applies to every record in all fixtures');
+assert.equal(departureFixtureRecords[0].reason.startsWith('طلعت بعجز'), true, 'status-based reason phrases are classified separately');
+assert.equal(departureFixtureRecords[0].notes.includes('تم ازالتها من القروب اليوم'), true, 'additional removal context remains in notes');
+assert.equal(departureFixtureRecords[8].file, '2024', 'year-like file numbers remain file identifiers, not dates');
+assert.equal(departureFixtureRecords[13].reason, 'اعتذرت ظروفة جايطة', 'Arabic-numbered sponsor reason is extracted');
+assert.equal(departureFixtureRecords[14].reason, 'اعتذرت لفترة وح ترجع تواصل', 'a longer apology reason is extracted intact');
 
 console.log('WhatsApp parser tests passed.');
