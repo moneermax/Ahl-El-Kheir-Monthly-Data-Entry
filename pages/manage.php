@@ -37,7 +37,6 @@ function mde_manage_sponsor_delete_counts(PDO $pdo, int $sponsorId): array
         'relationships' => 'SELECT COUNT(*) FROM mde_sponsorships WHERE sponsor_id = ?',
         'monthly_entries' => 'SELECT COUNT(*) FROM mde_monthly_sponsorship_entries me JOIN mde_sponsorships ss ON ss.id = me.sponsorship_id WHERE ss.sponsor_id = ?',
         'donations' => 'SELECT COUNT(*) FROM mde_monthly_other_donations d WHERE d.sponsor_id = ? OR d.sponsorship_id IN (SELECT ss.id FROM mde_sponsorships ss WHERE ss.sponsor_id = ?)',
-        'departures' => 'SELECT COUNT(*) FROM mde_sponsor_departures WHERE sponsor_id = ?',
     ];
     foreach ($queries as $key => $sql) {
         $stmt = $pdo->prepare($sql);
@@ -160,8 +159,7 @@ function mde_manage_render(PDO $pdo, string $query, string $csrf): string
             $deleteCounts = mde_manage_sponsor_delete_counts($pdo, (int) $sid);
             $deleteConfirm = 'حذف الكفيل «' . $sponsor['sponsor_name'] . '» نهائياً مع سجلاته التابعة: علاقات الكفالة ' . $deleteCounts['relationships'] .
                 '، الإدخالات الشهرية ' . $deleteCounts['monthly_entries'] . '، التبرعات الأخرى ' . $deleteCounts['donations'] .
-                '، سجلات المغادرة ' . $deleteCounts['departures'] .
-                '. ستبقى سجلات الأمهات والأيتام وهوياتهم وعلاقاتهم بكفلاء آخرين. هل أنت متأكد؟';
+                '. ستبقى سجلات الأمهات والأيتام وهوياتهم وعلاقاتهم بكفلاء آخرين، وسجلات المغادرة المستقلة لن تتأثر. هل أنت متأكد؟';
             echo '<form method="post" class="d-inline" onsubmit="return confirm(this.dataset.confirm)" data-confirm="' . mde_h($deleteConfirm) . '">';
             echo '<input type="hidden" name="_csrf" value="' . mde_h($csrf) . '"><input type="hidden" name="action" value="delete_sponsor"><input type="hidden" name="sponsor_id" value="' . $sid . '"><input type="hidden" name="q" value="' . mde_h($query) . '">';
             foreach ($deleteCounts as $countKey => $countValue) echo '<input type="hidden" name="expected_delete_counts[' . $countKey . ']" value="' . $countValue . '">';
@@ -337,16 +335,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $donationStmt->execute([$sponsorIdForDelete, $sponsorIdForDelete]);
                 $donationRows = $donationStmt->fetchAll();
 
-                $departureStmt = $pdo->prepare('SELECT * FROM mde_sponsor_departures WHERE sponsor_id = ? FOR UPDATE');
-                $departureStmt->execute([$sponsorIdForDelete]);
-                $departureRows = $departureStmt->fetchAll();
-
                 $expectedCounts = $_POST['expected_delete_counts'] ?? [];
                 $actualCounts = [
                     'relationships' => count($relationshipRows),
                     'monthly_entries' => count($entryRows),
                     'donations' => count($donationRows),
-                    'departures' => count($departureRows),
                 ];
                 foreach ($actualCounts as $countKey => $actualCount) {
                     $expectedCount = filter_var($expectedCounts[$countKey] ?? null, FILTER_VALIDATE_INT);
@@ -357,13 +350,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 foreach ($entryRows as $entry) mde_manage_delete_log($pdo, 'monthly_entry', (int) $entry['id'], $entry);
                 foreach ($donationRows as $donation) mde_manage_delete_log($pdo, 'donation', (int) $donation['id'], $donation);
-                foreach ($departureRows as $departure) mde_manage_delete_log($pdo, 'departure', (int) $departure['id'], $departure);
-                foreach ($relationshipRows as $relationship) mde_manage_delete_log($pdo, 'sponsorship', (int) $relationship['id'], $relationship);
+                foreach ($relationshipRows as $relationship) mde_manage_delete_log($pdo, 'sponsorship', (int) $relationship, $relationship);
                 mde_manage_delete_log($pdo, 'sponsor', (int) $sponsorIdForDelete, $beforeSponsorDelete);
 
                 $pdo->prepare('DELETE FROM mde_monthly_sponsorship_entries WHERE sponsorship_id IN (SELECT id FROM mde_sponsorships WHERE sponsor_id = ?)')->execute([$sponsorIdForDelete]);
                 $pdo->prepare('DELETE FROM mde_monthly_other_donations WHERE sponsor_id = ? OR sponsorship_id IN (SELECT id FROM mde_sponsorships WHERE sponsor_id = ?)')->execute([$sponsorIdForDelete, $sponsorIdForDelete]);
-                $pdo->prepare('DELETE FROM mde_sponsor_departures WHERE sponsor_id = ?')->execute([$sponsorIdForDelete]);
                 $pdo->prepare('DELETE FROM mde_sponsorships WHERE sponsor_id = ?')->execute([$sponsorIdForDelete]);
                 $pdo->prepare('DELETE FROM mde_sponsors WHERE id = ?')->execute([$sponsorIdForDelete]);
             }
