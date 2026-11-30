@@ -132,9 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $insertMotherStmt = $pdo->prepare('INSERT INTO mde_mothers (mother_name) VALUES (?)');
         $findOrphanStmt = $pdo->prepare('SELECT id FROM mde_orphans WHERE mother_id = ? AND orphan_name = ? ORDER BY id LIMIT 2 FOR UPDATE');
         $insertOrphanStmt = $pdo->prepare('INSERT INTO mde_orphans (mother_id, orphan_name) VALUES (?, ?)');
-        $findLinksStmt = $pdo->prepare("SELECT rel.id, rel.status, rel.start_date, rel.end_date,
-            (SELECT MIN(d.departure_date) FROM mde_sponsor_departures AS d
-             WHERE d.sponsor_id = rel.sponsor_id AND d.departure_date >= rel.start_date) AS recorded_end_date
+        $findLinksStmt = $pdo->prepare("SELECT rel.id, rel.status, rel.start_date, rel.end_date
             FROM mde_sponsorships AS rel
             WHERE rel.sponsor_id = ? AND rel.orphan_id = ? ORDER BY rel.id FOR UPDATE");
         $insertSponsorshipStmt = $pdo->prepare("INSERT INTO mde_sponsorships (sponsor_id, orphan_id, start_date, status) VALUES (?, ?, ?, 'active')");
@@ -216,20 +214,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$skipMonthlyInsert) {
                     $findLinksStmt->execute([$sponsorId, $orphanId]);
                     $links = $findLinksStmt->fetchAll();
-                $eligibleLinks = array_values(array_filter($links, static function (array $link) use ($entryDate): bool {
-                    if ($link['start_date'] > $entryDate) {
-                        return false;
-                    }
-                    $effectiveEndDate = $link['end_date'];
-                    if ($link['recorded_end_date'] !== null
-                        && ($effectiveEndDate === null || $link['recorded_end_date'] < $effectiveEndDate)) {
-                        $effectiveEndDate = $link['recorded_end_date'];
-                    }
-                    if ($link['status'] === 'ended' && $effectiveEndDate === null) {
-                        return false;
-                    }
-                    return $effectiveEndDate === null || $effectiveEndDate >= $entryDate;
-                }));
+                    $eligibleLinks = array_values(array_filter($links, static function (array $link) use ($entryDate): bool {
+                        if ($link['start_date'] > $entryDate) return false;
+                        if ($link['status'] === 'ended' && $link['end_date'] === null) return false;
+                        return $link['end_date'] === null || $link['end_date'] >= $entryDate;
+                    }));
                 if (count($eligibleLinks) > 1) {
                     throw new InvalidArgumentException('توجد أكثر من فترة كفالة تغطي تاريخ الإدخال لهذا الكفيل واليتيم. أوقفنا الحفظ حتى تتم مراجعة الفترات التاريخية.');
                 }
@@ -284,25 +273,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
-        // Reconcile sponsorship episodes against departure effective dates, not entry order.
-        $endDatedEpisodes = $pdo->prepare(
-            "UPDATE mde_sponsorships AS rel
-             SET status = 'ended',
-                 end_date = (
-                    SELECT MIN(d.departure_date)
-                    FROM mde_sponsor_departures AS d
-                    WHERE d.sponsor_id = rel.sponsor_id
-                      AND d.departure_date >= rel.start_date
-                 )
-             WHERE rel.sponsor_id = ?
-               AND rel.status = 'active'
-               AND EXISTS (
-                    SELECT 1 FROM mde_sponsor_departures AS d
-                    WHERE d.sponsor_id = rel.sponsor_id
-                      AND d.departure_date >= rel.start_date
-               )"
-        );
-        $endDatedEpisodes->execute([$sponsorId]);
         $syncSponsorStatus = $pdo->prepare(
             "UPDATE mde_sponsors AS sponsor
              SET is_active = CASE WHEN EXISTS (
