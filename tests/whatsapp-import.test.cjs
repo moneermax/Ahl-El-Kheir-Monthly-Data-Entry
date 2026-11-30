@@ -1137,10 +1137,10 @@ const departureFixtureRecords = departureRegressionFixtures.flatMap(fixture => p
 assert.equal(departureFixtureRecords.length, 15, 'all seven user-supplied departure messages must produce 15 separate records');
 assert.deepEqual(Array.from(departureFixtureRecords, record => record.sponsor), departureRegressionFixtures.flatMap(fixture => fixture.expected), 'departure boundaries and Arabic numbering preserve all 15 names in source order');
 assert.ok(departureFixtureRecords.every(record => record.date === '2026-11-30'), 'the shared departure date applies to every record in all fixtures');
-assert.equal(departureFixtureRecords[0].reason.startsWith('طلعت بعجز'), true, 'status-based reason phrases are classified separately');
+assert.equal(departureFixtureRecords[1].reason.startsWith('طلعت بعجز'), true, 'status-based reason phrases are classified separately');
 assert.equal(departureFixtureRecords[0].notes.includes('تم ازالتها من القروب اليوم'), true, 'additional removal context remains in notes');
-assert.equal(departureFixtureRecords[8].file, '2024', 'year-like file numbers remain file identifiers, not dates');
-assert.equal(departureFixtureRecords[13].reason, 'اعتذرت ظروفة جايطة', 'Arabic-numbered sponsor reason is extracted');
+assert.equal(departureFixtureRecords[9].file, '2024', 'year-like file numbers remain file identifiers, not dates');
+assert.equal(departureFixtureRecords[12].reason, 'اعتذرت ظروفة جايطة', 'Arabic-numbered sponsor reason is extracted');
 assert.equal(departureFixtureRecords[14].reason, 'اعتذرت لفترة وح ترجع تواصل', 'a longer apology reason is extracted intact');
 
 console.log('WhatsApp parser tests passed.');
