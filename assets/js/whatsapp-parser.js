@@ -93,7 +93,7 @@ function splitDepartures(raw,contextDate){
  const messageDate=sharedDepartureDate(raw,contextDate);
  const effectiveContextDate=messageDate||contextDate;
  const lines=String(raw??'').replace(/\r/g,'').split('\n');
- const records=[];let currentFile='',currentLines=[],currentTree=false;
+ const records=[];let currentFile='',currentLines=[],currentTree=false,blankSinceContent=false;
  const numberedPattern=/^\s*[0-9٠-٩۰-۹]{1,3}\s*(?:[/／•.)_-]\s*)?(.*?)\s*$/u;
  const nextMeaningful=index=>{for(let j=index+1;j<lines.length;j++){const value=lines[j].trim();if(value)return value;}return'';};
  const flush=()=>{
@@ -111,7 +111,9 @@ function splitDepartures(raw,contextDate){
   records.push(record);currentLines=[];
  };
  for(let i=0;i<lines.length;i++){
-  const line=lines[i].trim();if(!line)continue;
+  const line=lines[i].trim();if(!line){if(currentLines.length)blankSinceContent=true;continue;}
+  // Standalone years in WhatsApp lists are section/context labels, not sponsor names or records.
+  if(/^20[0-9]{2}$/u.test(line)){blankSinceContent=true;continue;}
   if(line.includes('⛔')){
    if(currentLines.length)flush();
    if(departureHeader(line)||!stripEmoji(line))continue;
@@ -126,10 +128,12 @@ function splitDepartures(raw,contextDate){
   }
   if(departureHeader(line)){if(currentLines.length)flush();continue;}
   const numbered=line.match(numberedPattern);
-  if(numbered&&departureNameLine(numbered[1])){flush();currentLines=[stripListNumber(line)];continue;}
-  if((currentTree||/🌳/u.test(line))&&departureNameLine(line)){flush();currentLines=[line];continue;}
-  if(!currentLines.length){const name=departureNameLine(line);if(name){currentLines=[line];continue;}continue;}
-  currentLines.push(line);
+  if(numbered&&departureNameLine(numbered[1])){flush();currentLines=[stripListNumber(line)];blankSinceContent=false;continue;}
+  if((currentTree||/🌳/u.test(line))&&departureNameLine(line)){flush();currentLines=[line];blankSinceContent=false;continue;}
+  if(!currentLines.length){const name=departureNameLine(line);if(name){currentLines=[line];blankSinceContent=false;continue;}continue;}
+  const possibleSponsor=departureNameLine(line);
+  if(blankSinceContent&&possibleSponsor){flush();currentLines=[line];blankSinceContent=false;continue;}
+  currentLines.push(line);blankSinceContent=false;
  }
  flush();
  if(!records.length){
@@ -214,7 +218,7 @@ function departure(t,i,c){
  const residual=departureResidualNotes(t),explicitNotes=value(t,L.notes),lastPaidRaw=value(t,L.lastPaid);
  const lastPaidMonths=(norm(lastPaidRaw).match(/يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر/gu)||[]);
  const preservedLastPaid=lastPaidMonths.length>1&&!residual.includes(lastPaidRaw)?'آخر سداد كما ورد: '+lastPaidRaw:'';
- const r={i,sponsor:departureNameLine(String(t??'').split(/\r?\n/).find(line=>line.trim())||'')||sponsor(t),file:departureFileValue(t),date:parseDate(value(t,L.departureDate),c)||monthNameDate(t,c),lastPaid:monthWithContext(lastPaidRaw,c),count:num(value(t,L.count)),sponsorship:num(sponsorshipLabel||(pair?pair[1]:'')||leadingNum(t,'كفاله')),services:num(servicesLabel||(pair?pair[2]:''))||leadingNum(t,'خدمات'),entered:values(t,L.entered).at(-1)||'',supervisor:supervisor(t),reason:departureReason(t),notes:[explicitNotes,residual,preservedLastPaid].filter(Boolean).join(' | '),type:entryTreeMarker(t)?'tree':'individual',phone:value(t,L.phone),address:value(t,L.address),sponsorNotes:value(t,['ملاحظات عن الكفيل','ملاحظات الكفيل']),raw:String(t??''),unrecognizedLines:unrecognizedLines(t).filter(line=>!departureResidualNotes(t).split(' | ').includes(line))};;
+ const r={i,sponsor:departureNameLine(String(t??'').split(/\r?\n/).find(line=>line.trim())||'')||sponsor(t),file:departureFileValue(t),date:parseDate(value(t,L.departureDate),c)||monthNameDate(t,c),lastPaid:monthWithContext(lastPaidRaw,c),count:num(value(t,L.count))||(/(?:^|[\\s/])يتيم(?:\\s|$)/u.test(norm(t))?'1':''),sponsorship:num(sponsorshipLabel||(pair?pair[1]:'')||leadingNum(t,'كفاله')),services:num(servicesLabel||(pair?pair[2]:''))||leadingNum(t,'خدمات'),entered:values(t,L.entered).at(-1)||'',supervisor:supervisor(t),reason:departureReason(t),notes:[explicitNotes,residual,preservedLastPaid].filter(Boolean).join(' | '),type:entryTreeMarker(t)?'tree':'individual',phone:value(t,L.phone),address:value(t,L.address),sponsorNotes:value(t,['ملاحظات عن الكفيل','ملاحظات الكفيل']),raw:String(t??''),unrecognizedLines:unrecognizedLines(t).filter(line=>!departureResidualNotes(t).split(' | ').includes(line))};;
  r.warnings=[];if(!r.sponsor)r.warnings.push('اسم الكفيل غير واضح');if(!r.date)r.warnings.push('تاريخ المغادرة غير محسوم');if(r.sponsorship==='')r.warnings.push('قيمة الكفالة غير واضحة؛ أدخلها قبل الحفظ');if(!r.lastPaid&&/اخر\s+سداد|آخر\s+سداد/u.test(norm(t)))r.warnings.push('آخر سداد غير محسوم؛ راجع الشهر يدوياً');if(r.unrecognizedLines.length)r.warnings.push('أسطر غير مصنفة وتحتاج مراجعة: '+r.unrecognizedLines.join(' / '));return r;
 }
 function hasMotherNames(r){return!!(r&&Array.isArray(r.families)&&r.families.length&&r.families.every(f=>String(f.mother||'').trim()!==''));}
