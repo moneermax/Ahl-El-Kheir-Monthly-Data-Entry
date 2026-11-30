@@ -203,6 +203,7 @@ function mde_manage_render(PDO $pdo, string $query, string $csrf): string
                 }
                 echo '<div class="small text-secondary">' . ($item['report_month'] ? 'شهر ' . mde_h(substr((string) $item['report_month'], 0, 7)) : 'لا يوجد إدخال شهري') . '</div>';
                 if ($item['monthly_id']) {
+                    echo '<button type="button" class="btn btn-outline-primary btn-sm manage-edit-toggle manage-view mt-1">تعديل هذا السجل</button>';
                     echo '<div class="manage-input d-none mt-1"><input type="date" class="form-control form-control-sm" data-message-key="' . mde_h($messageKey) . '" name="monthly[' . (int) $item['monthly_id'] . '][entry_date]" form="' . $sponsorForm . '" value="' . mde_h($item['entry_date']) . '" required></div>';
                     echo '<form method="post" class="mt-1" onsubmit="return confirm(this.dataset.confirm)" data-confirm="سيُحذف إدخال هذا اليتيم لهذا الشهر فقط مع التبرعات المرتبطة به. لن تُحذف إدخالات بقية الأيتام أو الأشهر، وستبقى علاقة الكفالة. هل تريد المتابعة؟">';
                     echo '<input type="hidden" name="_csrf" value="' . mde_h($csrf) . '"><input type="hidden" name="action" value="delete_monthly"><input type="hidden" name="sponsor_id" value="' . $sid . '"><input type="hidden" name="monthly_id" value="' . (int) $item['monthly_id'] . '"><input type="hidden" name="q" value="' . mde_h($query) . '">';
@@ -600,7 +601,7 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === '1') {
     return;
    }
    group.classList.add('is-editing');
-   group.querySelector('.manage-edit-toggle').classList.add('d-none');
+   group.querySelectorAll('.manage-edit-toggle').forEach(button => button.classList.add('d-none'));
    group.querySelector('.manage-save').classList.remove('d-none');
    group.querySelector('.manage-cancel').classList.remove('d-none');
    editing = true;
