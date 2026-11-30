@@ -66,7 +66,7 @@ function departureFileHeading(line){
  if(m)return String(m[1]).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
  return /^ملف\s+/u.test(n)?'__group__':null;
 }
-function departureNoteLine(line){return /^(?:ماموجوده?\s+في\s+القروب|ما?موجوده?\s+ف\s+القروب|ما?\s*داخل\s+قروب(?:\s+.*)?|غير\s+متاح|داخل\s+قروب\s+الشجره(?:\s+.*)?|طلعت\s+من\s+القروب|طلعت\s+بدون\s+عجز(?:\s+.*)?|مسدده\s+(?:الى|الي)\s+شهر.*|طلب\s+الالغاء.*)$/u.test(norm(line));}
+function departureNoteLine(line){return /^(?:ماموجوده?\s+في\s+القروب|ما?موجوده?\s+ف\s+القروب|ما?\s*داخل\s+قروب(?:\s+.*)?|غير\s+متاح|داخل\s+قروب\s+الشجره(?:\s+.*)?|طلعت\s+من\s+القروب|طلعت\s+بدون\s+عجز(?:\s+.*)?|تم(?:ت)?\s+ازالتها?\s+من\s+القروب(?:\s+.*)?|مسدده\s+(?:الى|الي)\s+شهر.*|طلب\s+الالغاء.*)$/u.test(norm(line));}
 function departureNameLine(line){
  if(departureNoteLine(line))return'';
  const cleanLine=clean(stripEmoji(line).replace(/^\s*[0-9٠-٩۰-۹]+\s*[/／•.)_-]\s*/u,''));
