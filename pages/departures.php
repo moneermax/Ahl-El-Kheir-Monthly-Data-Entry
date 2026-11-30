@@ -16,9 +16,7 @@ function mde_departure_text_length(string $value): int
 function mde_departure_render_card(int $index, array $row, array $enteredOptions, array $supervisorOptions): void
 {
     $prefix = 'departures[' . $index . ']';
-    $field = static function (string $key) use ($prefix): string {
-        return $prefix . '[' . $key . ']';
-    };
+    $field = static fn(string $key): string => $prefix . '[' . $key . ']';
     $value = static fn(string $key, string $default = ''): string => mde_h($row[$key] ?? $default);
     $select = static function (string $key, array $options) use ($field, $row): void {
         $selected = (string) ($row[$key] ?? '');
@@ -30,67 +28,31 @@ function mde_departure_render_card(int $index, array $row, array $enteredOptions
         echo '</select>';
     };
     ?>
-    <article class="departure-review-card" data-departure-card>
-        <div class="departure-card-heading">
-            <strong class="departure-card-number">سجل <?= $index + 1 ?></strong>
-            <button type="button" class="btn btn-outline-danger btn-sm" data-remove-departure>حذف السجل</button>
-        </div>
-        <div class="departure-card-grid">
-            <div class="departure-field span-2">
-                <label class="form-label required">اسم الكفيل</label>
-                <input class="form-control form-control-sm" name="<?= mde_h($field('sponsor_name')) ?>" maxlength="255" value="<?= $value('sponsor_name') ?>" required>
-            </div>
-            <div class="departure-field">
-                <label class="form-label">رقم الملف</label>
-                <input class="form-control form-control-sm" name="<?= mde_h($field('file_number')) ?>" maxlength="100" value="<?= $value('file_number') ?>">
-            </div>
-            <div class="departure-field">
-                <label class="form-label required">تاريخ المغادرة</label>
-                <input type="date" class="form-control form-control-sm" name="<?= mde_h($field('departure_date')) ?>" value="<?= $value('departure_date') ?>" required>
-            </div>
-            <div class="departure-field">
-                <label class="form-label">آخر سداد</label>
-                <input type="month" class="form-control form-control-sm" name="<?= mde_h($field('last_paid_month')) ?>" value="<?= $value('last_paid_month') ?>">
-            </div>
-            <div class="departure-field">
-                <label class="form-label">عدد الأيتام</label>
-                <input type="number" min="0" max="65535" step="1" class="form-control form-control-sm" name="<?= mde_h($field('orphan_count')) ?>" value="<?= $value('orphan_count') ?>">
-            </div>
-            <div class="departure-field">
-                <label class="form-label required">قيمة الكفالة (جنيه)</label>
-                <input type="number" min="0" step="1" class="form-control form-control-sm" name="<?= mde_h($field('sponsorship_amount')) ?>" value="<?= $value('sponsorship_amount') ?>" required>
-            </div>
-            <div class="departure-field">
-                <label class="form-label">الخدمات (جنيه)</label>
-                <input type="number" min="0" step="1" class="form-control form-control-sm" name="<?= mde_h($field('services_amount')) ?>" value="<?= $value('services_amount') ?>">
-            </div>
-            <div class="departure-field">
-                <label class="form-label">بواسطة</label>
-                <?php $select('entered_by', $enteredOptions); ?>
-            </div>
-            <div class="departure-field">
-                <label class="form-label">المشرف</label>
-                <?php $select('supervisor_name', $supervisorOptions); ?>
-            </div>
-            <div class="departure-field span-2">
-                <label class="form-label">سبب المغادرة</label>
-                <textarea class="form-control form-control-sm" rows="2" maxlength="500" name="<?= mde_h($field('reason')) ?>"><?= $value('reason') ?></textarea>
-            </div>
-            <div class="departure-field span-2">
-                <label class="form-label">ملاحظات</label>
-                <textarea class="form-control form-control-sm" rows="2" name="<?= mde_h($field('notes')) ?>"><?= $value('notes') ?></textarea>
-            </div>
-        </div>
-        <?php if (!empty($row['_warnings']) || !empty($row['_raw'])): ?>
-            <div class="departure-source-review mt-2">
-                <?php if (!empty($row['_warnings'])): ?><p class="small text-warning-emphasis mb-1"><?= mde_h((string) $row['_warnings']) ?></p><?php endif; ?>
-                <?php if (!empty($row['_raw'])): ?><details><summary class="small">النص الأصلي</summary><pre class="small mb-0"><?= mde_h((string) $row['_raw']) ?></pre></details><?php endif; ?>
-            </div>
-        <?php endif; ?>
-    </article>
+    <tr class="departure-review-row" data-departure-card>
+        <td class="departure-row-number"><span class="departure-card-number"><?= $index + 1 ?></span></td>
+        <td class="departure-name-cell"><input class="form-control form-control-sm" name="<?= mde_h($field('sponsor_name')) ?>" maxlength="255" value="<?= $value('sponsor_name') ?>" aria-label="اسم الكفيل" placeholder="اسم الكفيل" required></td>
+        <td class="departure-file-cell"><input class="form-control form-control-sm" name="<?= mde_h($field('file_number')) ?>" maxlength="100" value="<?= $value('file_number') ?>" aria-label="رقم الملف" placeholder="الملف"></td>
+        <td><input type="date" class="form-control form-control-sm" name="<?= mde_h($field('departure_date')) ?>" value="<?= $value('departure_date') ?>" aria-label="تاريخ المغادرة" required></td>
+        <td><input type="month" class="form-control form-control-sm" name="<?= mde_h($field('last_paid_month')) ?>" value="<?= $value('last_paid_month') ?>" aria-label="آخر سداد"></td>
+        <td><input type="number" min="0" max="65535" step="1" class="form-control form-control-sm numeric-cell" name="<?= mde_h($field('orphan_count')) ?>" value="<?= $value('orphan_count') ?>" aria-label="عدد الأيتام" placeholder="—"></td>
+        <td><input type="number" min="0" step="1" class="form-control form-control-sm numeric-cell" name="<?= mde_h($field('sponsorship_amount')) ?>" value="<?= $value('sponsorship_amount') ?>" aria-label="قيمة الكفالة" placeholder="المبلغ" required></td>
+        <td><input type="number" min="0" step="1" class="form-control form-control-sm numeric-cell" name="<?= mde_h($field('services_amount')) ?>" value="<?= $value('services_amount') ?>" aria-label="الخدمات" placeholder="—"></td>
+        <td><?php $select('entered_by', $enteredOptions); ?></td>
+        <td><?php $select('supervisor_name', $supervisorOptions); ?></td>
+        <td class="departure-text-cell"><input class="form-control form-control-sm" name="<?= mde_h($field('reason')) ?>" maxlength="500" value="<?= $value('reason') ?>" aria-label="سبب المغادرة" placeholder="سبب المغادرة"></td>
+        <td class="departure-text-cell"><input class="form-control form-control-sm" name="<?= mde_h($field('notes')) ?>" value="<?= $value('notes') ?>" aria-label="ملاحظات" placeholder="ملاحظات"></td>
+        <td class="departure-action-cell"><button type="button" class="btn btn-outline-danger btn-sm" data-remove-departure aria-label="حذف السجل">×</button></td>
+    </tr>
+    <?php if (!empty($row['_warnings']) || !empty($row['_raw'])): ?>
+        <tr class="departure-source-row" data-departure-source>
+            <td colspan="13">
+                <?php if (!empty($row['_warnings'])): ?><span class="small text-warning-emphasis"><?= mde_h((string) $row['_warnings']) ?></span><?php endif; ?>
+                <?php if (!empty($row['_raw'])): ?><details class="d-inline-block ms-2"><summary class="small">النص الأصلي</summary><pre class="small mb-0"><?= mde_h((string) $row['_raw']) ?></pre></details><?php endif; ?>
+            </td>
+        </tr>
+    <?php endif; ?>
     <?php
 }
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         mde_verify_csrf();
@@ -200,8 +162,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <h2 class="h5 mb-0">سجلات المغادرة</h2>
         <span class="small text-secondary">كل سجل مستقل عن تسجيل الكفلاء</span>
     </div>
-    <div id="departureBatchRows" class="departure-review-list">
-        <?php foreach ($oldRows as $index => $row) mde_departure_render_card((int) $index, is_array($row) ? $row : [], $mdeEnteredByOptions, $mdeSupervisorOptions); ?>
+    <div class="departure-sheet-wrap" id="departureSheetWrap">
+        <table class="departure-sheet">
+            <thead><tr>
+                <th class="col-number">#</th><th class="col-name">اسم الكفيل</th><th class="col-file">الملف</th>
+                <th>تاريخ المغادرة</th><th>آخر سداد</th><th>الأيتام</th><th>الكفالة</th><th>الخدمات</th>
+                <th>بواسطة</th><th>المشرف</th><th class="col-text">سبب المغادرة</th><th class="col-text">ملاحظات</th><th class="col-action">حذف</th>
+            </tr></thead>
+            <tbody id="departureBatchRows">
+                <?php foreach ($oldRows as $index => $row) mde_departure_render_card((int) $index, is_array($row) ? $row : [], $mdeEnteredByOptions, $mdeSupervisorOptions); ?>
+            </tbody>
+        </table>
     </div>
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
         <button type="button" class="btn btn-outline-secondary btn-sm" id="departureAddBlank">إضافة سجل فارغ</button>
