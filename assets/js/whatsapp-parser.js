@@ -80,7 +80,7 @@ function sharedDepartureDate(raw,contextDate){
  lines.forEach((line,index)=>{
   const label=value(line,L.departureDate);
   let date=label?parseDate(label,contextDate):'';
-  if(!date&&/^\s*[0-9٠-٩۰-۹]{1,2}[./-][0-9٠-٩۰-۹]{1,2}(?:[./-][0-9٠-٩۰-۹]{4})?\s*$/u.test(line))date=parseDate(line.trim(),contextDate);
+  if(!date&&/^\s*[0-9٠-٩۰-۹]{1,2}\s*[./-]\s*[0-9٠-٩۰-۹]{1,2}(?:\s*[./-]\s*[0-9٠-٩۰-۹]{4})?\s*$/u.test(line))date=parseDate(line.trim(),contextDate);
   if(date)found.push({date,index});
  });
  const unique=[...new Set(found.map(x=>x.date))];
