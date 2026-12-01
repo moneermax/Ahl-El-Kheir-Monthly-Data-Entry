@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Fill the original two-sheet Excel register without changing its design. */
 function mde_export_xlsx_from_template(string $monthInput, array $sponsors, array $departures, callable $dateText, string $reportType = 'both'): never
 {
-    $templatePath = dirname(__DIR__) . '/templates/monthly-register-template.xlsx';
+    $templatePath = dirname(__DIR__) . '/docs/Ahl_El_Kheir_Women_Organization.xlsx';
     if (!class_exists(ZipArchive::class) || !class_exists(DOMDocument::class) || !is_file($templatePath)) {
         http_response_code(503);
         exit('قالب Excel أو امتدادات ZIP/XML غير متاحة.');
@@ -41,7 +41,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         exit('تعذر إنشاء ملف Excel مؤقت.');
     }
 
-    $buildWorksheet = static function (string $path, int $columnCount, array $rows, array $dynamicMerges, string $title, ?array $total = null) use ($columnIndex, $columnName): void {
+    $buildWorksheet = static function (string $path, int $columnCount, array $rows, array $dynamicMerges, string $title, ?array $total = null, int $totalTemplateRow = 207) use ($columnIndex, $columnName): void {
         $dom = new DOMDocument('1.0', 'UTF-8');
         $dom->preserveWhiteSpace = false;
         if (!$dom->load($path)) throw new RuntimeException('تعذر قراءة ورقة Excel.');
@@ -50,13 +50,16 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         if (!$sheetData) throw new RuntimeException('بيانات ورقة Excel غير موجودة.');
         $headers = [];
         $prototype = null;
+        $totalPrototype = null;
         foreach ($sheetData->childNodes as $child) {
             if (!($child instanceof DOMElement) || $child->localName !== 'row') continue;
             $n = (int)$child->getAttribute('r');
             if ($n >= 1 && $n <= 4) $headers[] = $child->cloneNode(true);
             if ($n === 5) $prototype = $child->cloneNode(true);
+            if ($n === $totalTemplateRow) $totalPrototype = $child->cloneNode(true);
         }
         if (!($prototype instanceof DOMElement)) throw new RuntimeException('صف تنسيق البيانات غير موجود.');
+        if ($total !== null && !($totalPrototype instanceof DOMElement)) throw new RuntimeException('صف الإجمالي الأصلي غير موجود في القالب.');
         while ($sheetData->firstChild) $sheetData->removeChild($sheetData->firstChild);
         foreach ($headers as $header) $sheetData->appendChild($header);
 
@@ -95,14 +98,13 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $rowNumber++;
         }
         if ($total !== null) {
-            $row=$prototype->cloneNode(true);
+            $row=$totalPrototype->cloneNode(true);
             $row->setAttribute('r',(string)$rowNumber);
             foreach ($row->childNodes as $cell) {
                 if (!($cell instanceof DOMElement) || $cell->localName !== 'c') continue;
                 if (!preg_match('/^([A-Z]+)/',$cell->getAttribute('r'),$m)) continue;
                 $col=$m[1];
                 $cell->setAttribute('r',$col.$rowNumber);
-                if (isset($total['_styles'][$col])) $cell->setAttribute('s',(string)$total['_styles'][$col]);
                 $value=$total[$columnIndex($col)] ?? null;
                 $writeCell($cell,$value,is_int($value)||is_float($value)?'number':'text');
             }
@@ -110,7 +112,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $rowNumber++;
         }
         foreach ($sheetData->getElementsByTagNameNS($ns,'c') as $cell) {
-            if ($cell instanceof DOMElement && $cell->getAttribute('r')==='A2') { $writeCell($cell,$title,'text'); break; }
+            if ($cell instanceof DOMElement && $cell->getAttribute('r')==='C2') { $writeCell($cell,$title,'text'); break; }
         }
         $last=max(4,$rowNumber-1);
         $dimension=$dom->getElementsByTagNameNS($ns,'dimension')->item(0);
@@ -119,6 +121,12 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         if (!$mergeNode) {
             $mergeNode=$dom->createElementNS($ns,'mergeCells');
             $sheetData->parentNode->insertBefore($mergeNode,$sheetData->nextSibling);
+        }
+        for ($mergeIndex=$mergeNode->childNodes->length-1; $mergeIndex>=0; $mergeIndex--) {
+            $existingMerge=$mergeNode->childNodes->item($mergeIndex);
+            if ($existingMerge instanceof DOMElement && $existingMerge->localName==='mergeCell' && preg_match('/[A-Z]+([0-9]+)/',$existingMerge->getAttribute('ref'),$match) && (int)$match[1]>=5) {
+                $mergeNode->removeChild($existingMerge);
+            }
         }
         foreach (array_values(array_unique($dynamicMerges)) as $ref) {
             $merge=$dom->createElementNS($ns,'mergeCell');
@@ -235,7 +243,8 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
-        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1);
+        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207);
+        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',11,$rows2,$merges2,$monthTitle,$total,118);
         // The source workbook has a fixed print area from its old data. Expand it to this report.
         $workbookPath=$workDir.'/xl/workbook.xml';
         $workbookDom=new DOMDocument('1.0','UTF-8');
@@ -255,7 +264,104 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         foreach ($workbookDom->getElementsByTagNameNS($mainNs,'definedName') as $definedName) {
             if (!($definedName instanceof DOMElement) || $definedName->getAttribute('name') !== '_xlnm.Print_Area') continue;
             if ($definedName->getAttribute('localSheetId') === '0') {
-                $definedName->textContent = "'كفلاء جدد2026'!$A$1:$L$" . (5 + count($rows1));
+                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$L
+            } elseif ($definedName->getAttribute('localSheetId') === '1') {
+                $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I
+            }
+        }
+        if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
+
+        $output=new ZipArchive();
+        if ($output->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('تعذر إنشاء ملف Excel النهائي.');
+        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS));
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $relative=substr($file->getPathname(),strlen($workDir)+1);
+                if (!$output->addFile($file->getPathname(),str_replace(DIRECTORY_SEPARATOR,'/',$relative))) throw new RuntimeException('تعذر إضافة مكون إلى ملف Excel.');
+            }
+        }
+        if (!$output->close()) throw new RuntimeException('تعذر إغلاق ملف Excel النهائي.');
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="monthly-'.$reportType.'-'.$monthInput.'.xlsx"');
+        header('Content-Length: '.filesize($tmp));
+        readfile($tmp);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        error_log('Monthly Data Entry XLSX export: '.$e->getMessage());
+        echo 'تعذر إنشاء ملف Excel. راجع سجل أخطاء PHP.';
+    } finally {
+        @unlink($tmp);
+        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($iterator as $item) $item->isDir()?@rmdir($item->getPathname()):@unlink($item->getPathname());
+        @rmdir($workDir);
+    }
+    exit;
+}
+ . (5 + count($rows1));
+            } elseif ($definedName->getAttribute('localSheetId') === '1') {
+                $definedName->textContent = "'كفلاء طلعوا2026'!$A$1:$I$" . (5 + count($rows2));
+            }
+        }
+        if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
+
+        $output=new ZipArchive();
+        if ($output->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('تعذر إنشاء ملف Excel النهائي.');
+        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS));
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $relative=substr($file->getPathname(),strlen($workDir)+1);
+                if (!$output->addFile($file->getPathname(),str_replace(DIRECTORY_SEPARATOR,'/',$relative))) throw new RuntimeException('تعذر إضافة مكون إلى ملف Excel.');
+            }
+        }
+        if (!$output->close()) throw new RuntimeException('تعذر إغلاق ملف Excel النهائي.');
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="monthly-'.$reportType.'-'.$monthInput.'.xlsx"');
+        header('Content-Length: '.filesize($tmp));
+        readfile($tmp);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        error_log('Monthly Data Entry XLSX export: '.$e->getMessage());
+        echo 'تعذر إنشاء ملف Excel. راجع سجل أخطاء PHP.';
+    } finally {
+        @unlink($tmp);
+        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($iterator as $item) $item->isDir()?@rmdir($item->getPathname()):@unlink($item->getPathname());
+        @rmdir($workDir);
+    }
+    exit;
+}
+ . (5 + count($rows2));
+            }
+        }
+        if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
+
+        $output=new ZipArchive();
+        if ($output->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('تعذر إنشاء ملف Excel النهائي.');
+        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS));
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $relative=substr($file->getPathname(),strlen($workDir)+1);
+                if (!$output->addFile($file->getPathname(),str_replace(DIRECTORY_SEPARATOR,'/',$relative))) throw new RuntimeException('تعذر إضافة مكون إلى ملف Excel.');
+            }
+        }
+        if (!$output->close()) throw new RuntimeException('تعذر إغلاق ملف Excel النهائي.');
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="monthly-'.$reportType.'-'.$monthInput.'.xlsx"');
+        header('Content-Length: '.filesize($tmp));
+        readfile($tmp);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        error_log('Monthly Data Entry XLSX export: '.$e->getMessage());
+        echo 'تعذر إنشاء ملف Excel. راجع سجل أخطاء PHP.';
+    } finally {
+        @unlink($tmp);
+        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($iterator as $item) $item->isDir()?@rmdir($item->getPathname()):@unlink($item->getPathname());
+        @rmdir($workDir);
+    }
+    exit;
+}
+ . (5 + count($rows1));
             } elseif ($definedName->getAttribute('localSheetId') === '1') {
                 $definedName->textContent = "'كفلاء طلعوا2026'!$A$1:$I$" . (5 + count($rows2));
             }
