@@ -418,10 +418,9 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             'departure_sponsorship' => $sumSponsorship,
             'departure_services' => $sumServices,
         ];
-        $buildDashboard = static function (string $path, array $stats, array $breakdown, string $monthInput): void {
+        $buildDashboard = static function (string $path, array $stats, array $breakdown, string $monthInput): array {
             $ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
             $dom = new DOMDocument('1.0', 'UTF-8');
-            $dom->formatOutput = false;
             $worksheet = $dom->createElementNS($ns, 'worksheet');
             $dom->appendChild($worksheet);
             $views = $dom->createElementNS($ns, 'sheetViews');
@@ -431,10 +430,11 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $views->appendChild($view);
             $worksheet->appendChild($views);
             $format = $dom->createElementNS($ns, 'sheetFormatPr');
-            $format->setAttribute('defaultRowHeight', '24');
+            $format->setAttribute('defaultRowHeight', '23');
             $worksheet->appendChild($format);
+
             $cols = $dom->createElementNS($ns, 'cols');
-            foreach ([['min'=>1,'max'=>1,'width'=>34],['min'=>2,'max'=>2,'width'=>19],['min'=>3,'max'=>3,'width'=>20],['min'=>4,'max'=>4,'width'=>38]] as $spec) {
+            foreach ([['min'=>1,'max'=>1,'width'=>36],['min'=>2,'max'=>2,'width'=>20],['min'=>3,'max'=>3,'width'=>34],['min'=>4,'max'=>4,'width'=>3],['min'=>5,'max'=>13,'width'=>12]] as $spec) {
                 $col = $dom->createElementNS($ns, 'col');
                 foreach ($spec as $key=>$value) $col->setAttribute($key, (string) $value);
                 $col->setAttribute('customWidth', '1');
@@ -443,7 +443,8 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $worksheet->appendChild($cols);
             $sheetData = $dom->createElementNS($ns, 'sheetData');
             $worksheet->appendChild($sheetData);
-            $write = static function (int $rowNumber, array $values, float $height = 24) use ($dom, $ns, $sheetData): void {
+
+            $write = static function (int $rowNumber, array $values, float $height = 23) use ($dom, $ns, $sheetData): void {
                 $row = $dom->createElementNS($ns, 'row');
                 $row->setAttribute('r', (string) $rowNumber);
                 $row->setAttribute('ht', (string) $height);
@@ -472,9 +473,10 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 }
                 $sheetData->appendChild($row);
             };
-            $write(1, [1=>'ملخص وإحصائيات كفلاء المنظمة'], 34);
-            $write(2, [1=>'تقرير شهر ' . $monthInput . ' — الأرقام محسوبة مباشرة من سجلات التصدير'], 28);
-            $write(4, [1=>'المؤشر',2=>'القيمة',3=>'الوحدة / التوضيح',4=>'تمثيل شريطي'], 26);
+
+            $write(1, [1=>'ملخص وإحصائيات كفلاء المنظمة'], 36);
+            $write(2, [1=>'تقرير شهر ' . $monthInput . ' — لوحة متابعة مبنية على سجلات التقرير'], 28);
+            $write(4, [1=>'المؤشر',2=>'القيمة',3=>'الوحدة / التوضيح'], 27);
             $metrics = [
                 ['عدد الكفلاء', $stats['sponsors'], 'كفيل مميز'],
                 ['عدد سجلات الكفالة الجديدة', $stats['entries'], 'يتيم / سجل'],
@@ -485,28 +487,27 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 ['كفالات المغادرين (لقطة عند المغادرة)', $stats['departure_sponsorship'], 'SDG — لا تضاف لإجمالي الجدد'],
                 ['خدمات المغادرين (لقطة عند المغادرة)', $stats['departure_services'], 'SDG — لا تضاف لإجمالي الجدد'],
             ];
-            $countMax = max(1, ...array_values(array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 0, 3))));
-            $amountMax = max(1, ...array_values(array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 3))));
             $rowNumber = 5;
-            foreach ($metrics as $metricIndex => $metric) {
-                $scale = $metricIndex < 3 ? $countMax : $amountMax;
-                $bar = str_repeat('█', max(1, (int) round(((int) $metric[1] / $scale) * 24)));
-                $write($rowNumber++, [1=>$metric[0],2=>(int) $metric[1],3=>$metric[2],4=>$bar], 26);
+            foreach ($metrics as $metric) {
+                $write($rowNumber++, [1=>$metric[0],2=>(int)$metric[1],3=>$metric[2]], 25);
             }
-            $write($rowNumber + 1, [1=>'تفصيل التبرعات الأخرى حسب النوع',2=>'المبلغ (SDG)',3=>'عدد العمليات',4=>'تمثيل شريطي'], 27);
-            $rowNumber += 2;
+
+            $donationHeaderRow = 15;
+            $donationStartRow = 16;
+            $write($donationHeaderRow, [1=>'تفصيل التبرعات الأخرى حسب النوع',2=>'المبلغ (SDG)',3=>'عدد العمليات'], 28);
             uasort($breakdown, static fn(array $a, array $b): int => $b['amount'] <=> $a['amount']);
-            $maxDonation = max(1, ...array_values(array_map(static fn(array $item): int => (int) $item['amount'], $breakdown ?: [['amount'=>1,'count'=>0]])));
+            if ($breakdown === []) $breakdown = ['لا توجد تبرعات مسجلة'=>['amount'=>0,'count'=>0]];
             foreach ($breakdown as $type=>$item) {
-                $bar = str_repeat('█', max(1, (int) round(((int) $item['amount'] / $maxDonation) * 24)));
-                $write($rowNumber++, [$type, (int) $item['amount'], (int) $item['count'], $bar], 28);
+                $write($rowNumber = $donationStartRow++, [1=>(string)$type,2=>(int)$item['amount'],3=>(int)$item['count']], 25);
             }
-            $write($rowNumber + 1, [1=>'ملاحظات منهجية',2=>'الأعداد والمبالغ مأخوذة من سجلات التقرير المحدد. مبالغ المغادرين لقطات تاريخية منفصلة ولا تضاف إلى إجماليات الكفلاء الجدد.'], 36);
+            $noteRow = max(26, $donationStartRow + 1);
+            $write($noteRow, [1=>'ملاحظات منهجية',2=>'مبالغ المغادرين لقطات تاريخية منفصلة ولا تضاف إلى إجماليات الكفلاء الجدد.'], 36);
+
             $dimension = $dom->createElementNS($ns, 'dimension');
-            $dimension->setAttribute('ref', 'A1:D' . ($rowNumber + 1));
+            $dimension->setAttribute('ref', 'A1:M' . $noteRow);
             $worksheet->insertBefore($dimension, $views);
             $merges = $dom->createElementNS($ns, 'mergeCells');
-            foreach (['A1:D1','A2:D2','B'.($rowNumber + 1).':D'.($rowNumber + 1)] as $range) {
+            foreach (['A1:M1','A2:M2','B'.$noteRow.':M'.$noteRow] as $range) {
                 $merge = $dom->createElementNS($ns, 'mergeCell');
                 $merge->setAttribute('ref', $range);
                 $merges->appendChild($merge);
@@ -514,8 +515,165 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $merges->setAttribute('count', '3');
             $worksheet->appendChild($merges);
             if ($dom->save($path) === false) throw new RuntimeException('تعذر إنشاء لوحة الإحصائيات.');
+
+            return [
+                'bar_categories_start' => 8,
+                'bar_categories_end' => 10,
+                'pie_categories_start' => $donationStartRow === 16 ? 16 : 16,
+                'pie_categories_end' => max(16, $donationStartRow - 1),
+            ];
         };
-        $buildDashboard($workDir.'/xl/worksheets/sheet3.xml', $dashboardStats, $donationBreakdown, $monthInput);
+        $dashboardChartRanges = $buildDashboard($workDir.'/xl/worksheets/sheet3.xml', $dashboardStats, $donationBreakdown, $monthInput);
+
+        // Add genuine editable Excel charts (OOXML chart parts), not text-based bars.
+        $chartNs = 'http://schemas.openxmlformats.org/drawingml/2006/chart';
+        $drawingNs = 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing';
+        $drawingRelNs = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+        $packageRelNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
+        $chartDir = $workDir . '/xl/charts';
+        $drawingDir = $workDir . '/xl/drawings';
+        if (!is_dir($chartDir) && !mkdir($chartDir, 0700, true)) throw new RuntimeException('تعذر إنشاء مجلد الرسوم البيانية.');
+        if (!is_dir($drawingDir) && !mkdir($drawingDir, 0700, true)) throw new RuntimeException('تعذر إنشاء مجلد لوحة الرسوم البيانية.');
+
+        $sheetName = "'لوحة الإحصائيات'";
+        $barCatFormula = $sheetName . '!$A$8:$A$10';
+        $barValFormula = $sheetName . '!$B$8:$B$10';
+        $pieCatFormula = $sheetName . '!$A$' . $dashboardChartRanges['pie_categories_start'] . ':$A$' . $dashboardChartRanges['pie_categories_end'];
+        $pieValFormula = $sheetName . '!$B$' . $dashboardChartRanges['pie_categories_start'] . ':$B$' . $dashboardChartRanges['pie_categories_end'];
+
+        $chartTitle = static function (string $title): string {
+            $safe = htmlspecialchars($title, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+            return '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr lang="ar-SA" sz="1500" b="1"><a:solidFill><a:srgbClr val="17365D"/></a:solidFill></a:defRPr></a:pPr><a:r><a:rPr lang="ar-SA" sz="1500" b="1"/><a:t>' . $safe . '</a:t></a:r><a:endParaRPr lang="ar-SA"/></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>';
+        };
+        $barChartXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<c:chartSpace xmlns:c="' . $chartNs . '" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+            . '<c:lang val="ar-SA"/><c:style val="10"/><c:chart>' . $chartTitle('مقارنة المبالغ — SDG')
+            . '<c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>'
+            . '<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>المبالغ (SDG)</c:v></c:tx>'
+            . '<c:spPr><a:solidFill><a:srgbClr val="168C8C"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>'
+            . '<c:cat><c:strRef><c:f>' . htmlspecialchars($barCatFormula, ENT_XML1, 'UTF-8') . '</c:f></c:strRef></c:cat>'
+            . '<c:val><c:numRef><c:f>' . htmlspecialchars($barValFormula, ENT_XML1, 'UTF-8') . '</c:f><c:numFmt formatCode="#,##0" sourceLinked="0"/></c:numRef></c:val>'
+            . '<c:dLbls><c:showVal val="1"/><c:showLegendKey val="0"/><c:showCatName val="0"/></c:dLbls></c:ser>'
+            . '<c:gapWidth val="65"/><c:axId val="910001"/><c:axId val="910002"/></c:barChart>'
+            . '<c:catAx><c:axId val="910001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="910002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx>'
+            . '<c:valAx><c:axId val="910002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="D9E2F3"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="#,##0" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="910001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>'
+            . '</c:plotArea><c:legend><c:legendPos val="b"/><c:layout/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="D9E2F3"/></a:solidFill></a:ln></c:spPr></c:chartSpace>';
+
+        $pieChartXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<c:chartSpace xmlns:c="' . $chartNs . '" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+            . '<c:lang val="ar-SA"/><c:style val="10"/><c:chart>' . $chartTitle('توزيع التبرعات الأخرى حسب النوع')
+            . '<c:plotArea><c:layout/><c:pieChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/>'
+            . '<c:cat><c:strRef><c:f>' . htmlspecialchars($pieCatFormula, ENT_XML1, 'UTF-8') . '</c:f></c:strRef></c:cat>'
+            . '<c:val><c:numRef><c:f>' . htmlspecialchars($pieValFormula, ENT_XML1, 'UTF-8') . '</c:f><c:numFmt formatCode="#,##0" sourceLinked="0"/></c:numRef></c:val>'
+            . '<c:dLbls><c:showPercent val="1"/><c:showLeaderLines val="1"/><c:showVal val="0"/><c:showCatName val="1"/></c:dLbls>'
+            . '<c:spPr><a:ln><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:prstDash val="solid"/></a:ln></c:spPr>'
+            . '</c:ser><c:firstSliceAng val="270"/></c:pieChart></c:plotArea>'
+            . '<c:legend><c:legendPos val="r"/><c:layout/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>'
+            . '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="D9E2F3"/></a:solidFill></a:ln></c:spPr></c:chartSpace>';
+
+        if (file_put_contents($chartDir . '/chart1.xml', $barChartXml) === false
+            || file_put_contents($chartDir . '/chart2.xml', $pieChartXml) === false) {
+            throw new RuntimeException('تعذر حفظ الرسوم البيانية.');
+        }
+
+        $drawingDom = new DOMDocument('1.0', 'UTF-8');
+        $drawing = $drawingDom->createElementNS($drawingNs, 'xdr:wsDr');
+        $drawing->setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:r', $drawingRelNs);
+        $drawingDom->appendChild($drawing);
+        foreach ([[4,3,12,18,'rId1'],[4,19,12,35,'rId2']] as [$fromCol,$fromRow,$toCol,$toRow,$chartRid]) {
+            $anchor = $drawingDom->createElementNS($drawingNs, 'xdr:twoCellAnchor');
+            $from = $drawingDom->createElementNS($drawingNs, 'xdr:from');
+            foreach (['col'=>$fromCol,'colOff'=>0,'row'=>$fromRow,'rowOff'=>0] as $tag=>$value) {
+                $node = $drawingDom->createElementNS($drawingNs, 'xdr:' . $tag);
+                $node->appendChild($drawingDom->createTextNode((string)$value));
+                $from->appendChild($node);
+            }
+            $to = $drawingDom->createElementNS($drawingNs, 'xdr:to');
+            foreach (['col'=>$toCol,'colOff'=>0,'row'=>$toRow,'rowOff'=>0] as $tag=>$value) {
+                $node = $drawingDom->createElementNS($drawingNs, 'xdr:' . $tag);
+                $node->appendChild($drawingDom->createTextNode((string)$value));
+                $to->appendChild($node);
+            }
+            $anchor->appendChild($from);
+            $anchor->appendChild($to);
+            $frame = $drawingDom->createElementNS($drawingNs, 'xdr:graphicFrame');
+            $frame->setAttribute('macro', '');
+            $nv = $drawingDom->createElementNS($drawingNs, 'xdr:nvGraphicFramePr');
+            $cNvPr = $drawingDom->createElementNS($drawingNs, 'xdr:cNvPr');
+            $cNvPr->setAttribute('id', $chartRid === 'rId1' ? '2' : '3');
+            $cNvPr->setAttribute('name', $chartRid === 'rId1' ? 'مقارنة المبالغ' : 'توزيع التبرعات');
+            $nv->appendChild($cNvPr);
+            $nv->appendChild($drawingDom->createElementNS($drawingNs, 'xdr:cNvGraphicFramePr'));
+            $frame->appendChild($nv);
+            $transform = $drawingDom->createElementNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'a:xfrm');
+            $transform->appendChild($drawingDom->createElementNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'a:off'));
+            $transform->appendChild($drawingDom->createElementNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'a:ext'));
+            $frame->appendChild($transform);
+            $graphic = $drawingDom->createElementNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'a:graphic');
+            $graphicData = $drawingDom->createElementNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'a:graphicData');
+            $graphicData->setAttribute('uri', $chartNs);
+            $chart = $drawingDom->createElementNS($chartNs, 'c:chart');
+            $chart->setAttributeNS($drawingRelNs, 'r:id', $chartRid);
+            $graphicData->appendChild($chart);
+            $graphic->appendChild($graphicData);
+            $frame->appendChild($graphic);
+            $anchor->appendChild($frame);
+            $anchor->appendChild($drawingDom->createElementNS($drawingNs, 'xdr:clientData'));
+            $drawing->appendChild($anchor);
+        }
+        if ($drawingDom->save($drawingDir . '/drawing1.xml') === false) throw new RuntimeException('تعذر حفظ مواضع الرسوم البيانية.');
+
+        $drawingRels = new DOMDocument('1.0', 'UTF-8');
+        $drawingRelsRoot = $drawingRels->createElementNS($packageRelNs, 'Relationships');
+        $drawingRels->appendChild($drawingRelsRoot);
+        foreach ([['rId1','charts/chart1.xml'],['rId2','charts/chart2.xml']] as [$id,$target]) {
+            $rel = $drawingRels->createElementNS($packageRelNs, 'Relationship');
+            $rel->setAttribute('Id', $id);
+            $rel->setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart');
+            $rel->setAttribute('Target', $target);
+            $drawingRelsRoot->appendChild($rel);
+        }
+        if (!is_dir($drawingDir . '/_rels')) mkdir($drawingDir . '/_rels', 0700, true);
+        $drawingRels->save($drawingDir . '/_rels/drawing1.xml.rels');
+
+        $sheetRelsDir = $workDir . '/xl/worksheets/_rels';
+        if (!is_dir($sheetRelsDir)) mkdir($sheetRelsDir, 0700, true);
+        $sheetRels = new DOMDocument('1.0', 'UTF-8');
+        $sheetRelsRoot = $sheetRels->createElementNS($packageRelNs, 'Relationships');
+        $sheetRels->appendChild($sheetRelsRoot);
+        $sheetDrawingRel = $sheetRels->createElementNS($packageRelNs, 'Relationship');
+        $sheetDrawingRel->setAttribute('Id', 'rId1');
+        $sheetDrawingRel->setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing');
+        $sheetDrawingRel->setAttribute('Target', '../drawings/drawing1.xml');
+        $sheetRelsRoot->appendChild($sheetDrawingRel);
+        $sheetRels->save($sheetRelsDir . '/sheet3.xml.rels');
+
+        $sheet3Path = $workDir . '/xl/worksheets/sheet3.xml';
+        $sheet3Dom = new DOMDocument('1.0', 'UTF-8');
+        $sheet3Dom->preserveWhiteSpace = false;
+        if (!$sheet3Dom->load($sheet3Path)) throw new RuntimeException('تعذر إعادة قراءة لوحة الإحصائيات.');
+        $sheet3Root = $sheet3Dom->documentElement;
+        $drawingNode = $sheet3Dom->createElementNS('http://schemas.openxmlformats.org/spreadsheetml/2006/main', 'drawing');
+        $drawingNode->setAttributeNS($drawingRelNs, 'r:id', 'rId1');
+        $sheet3Root->appendChild($drawingNode);
+        $sheet3Dom->save($sheet3Path);
+
+        $typesPath = $workDir . '/[Content_Types].xml';
+        $typesDom = new DOMDocument('1.0', 'UTF-8');
+        $typesDom->preserveWhiteSpace = false;
+        if (!$typesDom->load($typesPath)) throw new RuntimeException('تعذر تحديث أنواع مكونات الرسوم البيانية.');
+        $typesNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
+        foreach ([
+            ['/xl/drawings/drawing1.xml','application/vnd.openxmlformats-officedocument.drawing+xml'],
+            ['/xl/charts/chart1.xml','application/vnd.openxmlformats-officedocument.drawingml.chart+xml'],
+            ['/xl/charts/chart2.xml','application/vnd.openxmlformats-officedocument.drawingml.chart+xml'],
+        ] as [$part,$contentType]) {
+            $override = $typesDom->createElementNS($typesNs, 'Override');
+            $override->setAttribute('PartName', $part);
+            $override->setAttribute('ContentType', $contentType);
+            $typesDom->documentElement->appendChild($override);
+        }
+        if ($typesDom->save($typesPath) === false) throw new RuntimeException('تعذر حفظ أنواع مكونات الرسوم البيانية.');
 
         // Register the dashboard as the first worksheet while retaining both original registers.
         $workbookPath=$workDir.'/xl/workbook.xml';
