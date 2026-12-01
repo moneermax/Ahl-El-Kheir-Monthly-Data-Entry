@@ -156,7 +156,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
 
         $rows1=[];
         $merges1=[];
-        $sumSponsorship1=0; $sumServices1=0;
+        $sumSponsorship1=0; $sumServices1=0; $sumDonations1=0;
         $excelRow=5;
         foreach ($sponsors as $sponsorIndex=>$sponsor) {
             $sponsorRows=$sponsor['rows'] ?? [];
@@ -176,7 +176,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 $sumServices1+=(int)($row['services_amount'] ?? 0);
                 $items=$row['other_donation_items'] ?? [];
                 $types=[]; $amounts=[];
-                foreach ($items as $item) { $types[]=(string)($item['type'] ?? ''); $amounts[]=(int)($item['amount'] ?? 0); }
+                foreach ($items as $item) { $types[]=(string)($item['type'] ?? ''); $amounts[]=(int)($item['amount'] ?? 0); $sumDonations1+=(int)($item['amount'] ?? 0); }
                 $donationAmountCell = count($amounts) === 1
                     ? $amounts[0]
                     : implode("\n", array_map(static fn(int $amount): string => number_format($amount), $amounts));
@@ -218,7 +218,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $excelRow+=$count;
         }
 
-        $total1=[0=>'الإجمالي',5=>$sumSponsorship1,6=>$sumServices1,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41,'J'=>41,'K'=>41,'L'=>41]];
+        $total1=[0=>'الإجمالي',5=>$sumSponsorship1,6=>$sumServices1,8=>$sumDonations1,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41,'J'=>41,'K'=>41,'L'=>41]];
         $merges1[]='A'.$excelRow.':E'.$excelRow;
 
         $rows2=[];
