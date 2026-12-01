@@ -289,7 +289,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $departurePrintArea = $workbookDom->createElementNS($mainNs, 'definedName');
             $departurePrintArea->setAttribute('name', '_xlnm.Print_Area');
             $departurePrintArea->setAttribute('localSheetId', '1');
-            $departurePrintArea->appendChild($workbookDom->createTextNode("'كفلاء طلعو2026'!$A$1:$I$" . (5 + count($rows2))));
+            $departurePrintArea->appendChild($workbookDom->createTextNode("'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2))));
             $definedNames->appendChild($departurePrintArea);
         }
         if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
