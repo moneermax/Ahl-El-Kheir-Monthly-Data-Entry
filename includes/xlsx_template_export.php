@@ -269,6 +269,29 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
             }
         }
+        $hasDeparturePrintArea = false;
+        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
+            if ($definedName instanceof DOMElement
+                && $definedName->getAttribute('name') === '_xlnm.Print_Area'
+                && $definedName->getAttribute('localSheetId') === '1') {
+                $hasDeparturePrintArea = true;
+                break;
+            }
+        }
+        if (!$hasDeparturePrintArea) {
+            $definedNames = $workbookDom->getElementsByTagNameNS($mainNs, 'definedNames')->item(0);
+            if (!$definedNames) {
+                $definedNames = $workbookDom->createElementNS($mainNs, 'definedNames');
+                $calcPr = $workbookDom->getElementsByTagNameNS($mainNs, 'calcPr')->item(0);
+                if ($calcPr) $workbookDom->documentElement->insertBefore($definedNames, $calcPr);
+                else $workbookDom->documentElement->appendChild($definedNames);
+            }
+            $departurePrintArea = $workbookDom->createElementNS($mainNs, 'definedName');
+            $departurePrintArea->setAttribute('name', '_xlnm.Print_Area');
+            $departurePrintArea->setAttribute('localSheetId', '1');
+            $departurePrintArea->appendChild($workbookDom->createTextNode("'كفلاء طلعو2026'!$A$1:$I$" . (5 + count($rows2))));
+            $definedNames->appendChild($departurePrintArea);
+        }
         if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
 
         $output=new ZipArchive();
