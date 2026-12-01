@@ -165,10 +165,25 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $first=$excelRow;
             $last=$first+$count-1;
             foreach (['A','B','C'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
+            // Merge mother names only across consecutive children with the same non-empty mother ID.
+            // Grouping all matching IDs globally could merge across unrelated rows.
             $motherGroups=[];
-            foreach ($sponsorRows as $i=>$row) $motherGroups[(string)($row['mother_id'] ?? '')][]=$i;
-            foreach ($motherGroups as $indexes) {
-                if (count($indexes)>1) $merges1[]='D'.($first+$indexes[0]).':D'.($first+$indexes[count($indexes)-1]);
+            $groupStart=0;
+            while ($groupStart<$count) {
+                $motherId=(string)($sponsorRows[$groupStart]['mother_id'] ?? '');
+                $groupEnd=$groupStart;
+                if ($motherId!=='') {
+                    while ($groupEnd+1<$count
+                        && (string)($sponsorRows[$groupEnd+1]['mother_id'] ?? '')===$motherId) {
+                        $groupEnd++;
+                    }
+                }
+                $indexes=range($groupStart,$groupEnd);
+                $motherGroups[]=$indexes;
+                if ($motherId!=='' && $groupEnd>$groupStart) {
+                    $merges1[]='D'.($first+$groupStart).':D'.($first+$groupEnd);
+                }
+                $groupStart=$groupEnd+1;
             }
             $offset=count($rows1);
             foreach ($sponsorRows as $i=>$row) {
@@ -244,7 +259,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
         $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207);
-        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',11,$rows2,$merges2,$monthTitle,$total,118);
+        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118);
         // The source workbook has a fixed print area from its old data. Expand it to this report.
         $workbookPath=$workDir.'/xl/workbook.xml';
         $workbookDom=new DOMDocument('1.0','UTF-8');
