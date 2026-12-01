@@ -605,15 +605,10 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $nv->appendChild($cNvPr);
             $nv->appendChild($drawingDom->createElementNS($drawingNs, 'xdr:cNvGraphicFramePr'));
             $frame->appendChild($nv);
+            // A twoCellAnchor defines the chart's size and position.
+            // Keep the graphic-frame transform empty; zero-sized a:ext values
+            // can cause spreadsheet clients to hide the chart.
             $transform = $drawingDom->createElementNS($drawingNs, 'xdr:xfrm');
-            $off = $drawingDom->createElementNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'a:off');
-            $off->setAttribute('x', '0');
-            $off->setAttribute('y', '0');
-            $ext = $drawingDom->createElementNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'a:ext');
-            $ext->setAttribute('cx', '0');
-            $ext->setAttribute('cy', '0');
-            $transform->appendChild($off);
-            $transform->appendChild($ext);
             $frame->appendChild($transform);
             $graphic = $drawingDom->createElementNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'a:graphic');
             $graphicData = $drawingDom->createElementNS('http://schemas.openxmlformats.org/drawingml/2006/main', 'a:graphicData');
