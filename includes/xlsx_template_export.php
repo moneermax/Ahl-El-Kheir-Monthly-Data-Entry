@@ -137,7 +137,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 $value = (string) ($values[$columnIndex($wrapColumn)] ?? '');
                 if ($value === '') continue;
                 $width = max(8.0, (float) ($columnWidths[$wrapColumn] ?? 20));
-                foreach (preg_split('/\\R/u', $value) ?: [$value] as $line) {
+                foreach (preg_split('/\R/u', $value) ?: [$value] as $line) {
                     $length = preg_match_all('/./us', $line, $unused);
                     if ($length === false) $length = strlen($line);
                     $estimatedLines = max($estimatedLines, (int) ceil(max(1, $length) / max(6, $width * 0.9)));
@@ -413,10 +413,12 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 ['كفالات المغادرين (لقطة عند المغادرة)', $stats['departure_sponsorship'], 'SDG — لا تضاف لإجمالي الجدد'],
                 ['خدمات المغادرين (لقطة عند المغادرة)', $stats['departure_services'], 'SDG — لا تضاف لإجمالي الجدد'],
             ];
-            $maxMetric = max(1, ...array_map(static fn(array $m): int => (int) $m[1], $metrics));
+            $countMax = max(1, ...array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 0, 3)));
+            $amountMax = max(1, ...array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 3)));
             $rowNumber = 5;
-            foreach ($metrics as $metric) {
-                $bar = str_repeat('█', max(1, (int) round(((int) $metric[1] / $maxMetric) * 24)));
+            foreach ($metrics as $metricIndex => $metric) {
+                $scale = $metricIndex < 3 ? $countMax : $amountMax;
+                $bar = str_repeat('█', max(1, (int) round(((int) $metric[1] / $scale) * 24)));
                 $write($rowNumber++, [1=>$metric[0],2=>(int) $metric[1],3=>$metric[2],4=>$bar], 26);
             }
             $write($rowNumber + 1, [1=>'تفصيل التبرعات الأخرى حسب النوع',2=>'المبلغ (SDG)',3=>'عدد العمليات',4=>'تمثيل شريطي'], 27);
@@ -459,7 +461,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         if (!$relsDom->load($relsPath)) throw new RuntimeException('تعذر قراءة روابط أوراق Excel.');
         $maxRid = 0;
         foreach ($relsDom->getElementsByTagNameNS($relsNs, 'Relationship') as $relationship) {
-            if (preg_match('/^rId(\\d+)$/', $relationship->getAttribute('Id'), $ridMatch)) $maxRid = max($maxRid, (int) $ridMatch[1]);
+            if (preg_match('/^rId(\d+)$/', $relationship->getAttribute('Id'), $ridMatch)) $maxRid = max($maxRid, (int) $ridMatch[1]);
         }
         $relationshipId = 'rId' . ($maxRid + 1);
         $dashboardRelationship = $relsDom->createElementNS($relsNs, 'Relationship');
