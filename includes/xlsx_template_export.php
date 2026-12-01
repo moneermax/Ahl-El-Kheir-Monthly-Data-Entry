@@ -632,7 +632,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         $drawingRels = new DOMDocument('1.0', 'UTF-8');
         $drawingRelsRoot = $drawingRels->createElementNS($packageRelNs, 'Relationships');
         $drawingRels->appendChild($drawingRelsRoot);
-        foreach ([['rId1','charts/chart1.xml'],['rId2','charts/chart2.xml']] as [$id,$target]) {
+        foreach ([['rId1','../charts/chart1.xml'],['rId2','../charts/chart2.xml']] as [$id,$target]) {
             $rel = $drawingRels->createElementNS($packageRelNs, 'Relationship');
             $rel->setAttribute('Id', $id);
             $rel->setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart');
