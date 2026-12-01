@@ -134,6 +134,7 @@ function mde_report_amount(mixed $value): string {
    <button class="btn btn-primary" type="submit">عرض</button>
   </form>
   <a class="btn btn-success" href="export.php?format=xlsx&amp;month=<?= mde_h($monthInput) ?>&amp;report=<?= mde_h($reportType) ?>">Excel</a>
+  <a class="btn btn-primary" href="export.php?format=xlsx&amp;month=<?= mde_h($monthInput) ?>&amp;report=both">Excel موحّد (التقريرين)</a>
   <a class="btn btn-outline-success" href="export.php?format=csv&amp;month=<?= mde_h($monthInput) ?>&amp;report=<?= mde_h($reportType) ?>">CSV</a>
   <a class="btn btn-outline-danger" href="export.php?format=pdf&amp;month=<?= mde_h($monthInput) ?>&amp;report=<?= mde_h($reportType) ?>">PDF</a>
   <button class="btn btn-outline-secondary" type="button" onclick="window.print()">طباعة</button>
