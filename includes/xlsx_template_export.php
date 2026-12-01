@@ -500,7 +500,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             foreach ($breakdown as $type=>$item) {
                 $write($rowNumber = $donationStartRow++, [1=>(string)$type,2=>(int)$item['amount'],3=>(int)$item['count']], 25);
             }
-            $noteRow = max(26, $donationStartRow + 1);
+            $noteRow = max(38, $donationStartRow + 1);
             $write($noteRow, [1=>'ملاحظات منهجية',2=>'مبالغ المغادرين لقطات تاريخية منفصلة ولا تضاف إلى إجماليات الكفلاء الجدد.'], 36);
 
             $dimension = $dom->createElementNS($ns, 'dimension');
