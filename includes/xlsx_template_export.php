@@ -210,23 +210,8 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                     $row['notes'] ?? '',
                 ];
             }
-            // Merge repeated operator/supervisor/notes only for adjacent equal non-empty values.
-            $fields=[9=>'entered_by',10=>'supervisor_name',11=>'notes'];
-            foreach ($fields as $colIndex=>$field) {
-                $i=0;
-                while ($i<$count) {
-                    $value=trim((string)($sponsorRows[$i][$field] ?? ''));
-                    $end=$i;
-                    if ($value!=='') {
-                        while ($end+1<$count && trim((string)($sponsorRows[$end+1][$field] ?? ''))===$value) $end++;
-                    }
-                    if ($value!=='' && $end>$i) {
-                        $merges1[]=$columnName($colIndex+1).($first+$i).':'.$columnName($colIndex+1).($first+$end);
-                        for ($k=$i+1;$k<=$end;$k++) $rows1[$offset+$k][$colIndex]=null;
-                    }
-                    $i=$end+1;
-                }
-            }
+            // Keep operator, supervisor and notes as independent editable cells on every record.
+            // Do not merge or blank these row-level fields.
             foreach ($motherGroups as $indexes) {
                 for ($j=1;$j<count($indexes);$j++) $rows1[$offset+$indexes[$j]][3]=null;
             }
