@@ -41,7 +41,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         exit('تعذر إنشاء ملف Excel مؤقت.');
     }
 
-    $buildWorksheet = static function (string $path, int $columnCount, array $rows, array $dynamicMerges, string $title, ?array $total = null, int $totalTemplateRow = 207, array $wrapColumns = [], array $columnWidths = []) use ($columnIndex, $columnName, $workDir): void {
+    $buildWorksheet = static function (string $path, int $columnCount, array $rows, array $dynamicMerges, string $title, ?array $total = null, int $totalTemplateRow = 207, array $wrapColumns = [], array $columnWidths = [], array $dateColumns = [], array $numericColumns = []) use ($columnIndex, $columnName, $workDir): void {
         $dom = new DOMDocument('1.0', 'UTF-8');
         $dom->preserveWhiteSpace = false;
         if (!$dom->load($path)) throw new RuntimeException('تعذر قراءة ورقة Excel.');
@@ -63,7 +63,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
 
         // Add wrapped text styles derived from each column's existing template style.
         $wrapStyleByColumn = [];
-        if ($wrapColumns !== []) {
+        if ($wrapColumns !== [] || $dateColumns !== [] || $numericColumns !== []) {
             $stylesPath = $workDir . '/xl/styles.xml';
             $stylesDom = new DOMDocument('1.0', 'UTF-8');
             $stylesDom->preserveWhiteSpace = false;
@@ -93,6 +93,71 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 $newStyleId = $cellXfs->childNodes->length;
                 $cellXfs->appendChild($wrappedXf);
                 $wrapStyleByColumn[$wrapColumn] = $newStyleId;
+            }
+            $dateStyleByColumn = [];
+            $numericStyleByColumn = [];
+            if ($dateColumns !== []) {
+                $numFmts = $stylesDom->getElementsByTagNameNS($ns, 'numFmts')->item(0);
+                if (!$numFmts) {
+                    $numFmts = $stylesDom->createElementNS($ns, 'numFmts');
+                    $fonts = $stylesDom->getElementsByTagNameNS($ns, 'fonts')->item(0);
+                    $stylesDom->documentElement->insertBefore($numFmts, $fonts);
+                }
+                $nextNumFmtId = 164;
+                foreach ($numFmts->childNodes as $numFmt) {
+                    if ($numFmt instanceof DOMElement) $nextNumFmtId = max($nextNumFmtId, (int) $numFmt->getAttribute('numFmtId') + 1);
+                }
+                $dateNumFmt = $stylesDom->createElementNS($ns, 'numFmt');
+                $dateNumFmt->setAttribute('numFmtId', (string) $nextNumFmtId);
+                $dateNumFmt->setAttribute('formatCode', 'dd/mm/yyyy');
+                $numFmts->appendChild($dateNumFmt);
+                $numFmts->setAttribute('count', (string) $numFmts->childNodes->length);
+                foreach ($dateColumns as $dateColumn) {
+                    $baseStyle = 0;
+                    foreach ($prototype->childNodes as $prototypeCell) {
+                        if ($prototypeCell instanceof DOMElement && $prototypeCell->localName === 'c'
+                            && preg_match('/^([A-Z]+)/', $prototypeCell->getAttribute('r'), $columnMatch)
+                            && $columnMatch[1] === $dateColumn) {
+                            $baseStyle = (int) ($prototypeCell->getAttribute('s') ?: 0);
+                            break;
+                        }
+                    }
+                    $baseXf = $cellXfs->childNodes->item($baseStyle);
+                    if (!$baseXf instanceof DOMElement) continue;
+                    $dateXf = $baseXf->cloneNode(true);
+                    $dateXf->setAttribute('numFmtId', (string) $nextNumFmtId);
+                    $dateXf->setAttribute('applyNumberFormat', '1');
+                    $dateStyleByColumn[$dateColumn] = $cellXfs->childNodes->length;
+                    $cellXfs->appendChild($dateXf);
+                }
+            }
+            foreach ($numericColumns as $numericColumn) {
+                $baseStyle = 0;
+                foreach ($prototype->childNodes as $prototypeCell) {
+                    if ($prototypeCell instanceof DOMElement && $prototypeCell->localName === 'c'
+                        && preg_match('/^([A-Z]+)/', $prototypeCell->getAttribute('r'), $columnMatch)
+                        && $columnMatch[1] === $numericColumn) {
+                        $baseStyle = (int) ($prototypeCell->getAttribute('s') ?: 0);
+                        break;
+                    }
+                }
+                $baseXf = $cellXfs->childNodes->item($baseStyle);
+                if (!$baseXf instanceof DOMElement) continue;
+                $numericXf = $baseXf->cloneNode(true);
+                $numericXf->setAttribute('numFmtId', '0');
+                $numericXf->setAttribute('applyNumberFormat', '1');
+                $protection = null;
+                foreach ($numericXf->childNodes as $xfChild) {
+                    if ($xfChild instanceof DOMElement && $xfChild->localName === 'protection') $protection = $xfChild;
+                }
+                if (!$protection) {
+                    $protection = $stylesDom->createElementNS($ns, 'protection');
+                    $numericXf->appendChild($protection);
+                }
+                $protection->setAttribute('locked', '0');
+                $numericXf->setAttribute('applyProtection', '1');
+                $numericStyleByColumn[$numericColumn] = $cellXfs->childNodes->length;
+                $cellXfs->appendChild($numericXf);
             }
             $cellXfs->setAttribute('count', (string) $cellXfs->childNodes->length);
             if ($stylesDom->save($stylesPath) === false) throw new RuntimeException('تعذر حفظ أنماط Excel.');
@@ -131,6 +196,8 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 $value=$values[$columnIndex($col)] ?? null;
                 $writeCell($cell,$value,is_int($value)||is_float($value)?'number':'text');
                 if (isset($wrapStyleByColumn[$col])) $cell->setAttribute('s', (string) $wrapStyleByColumn[$col]);
+                if (isset($dateStyleByColumn[$col])) $cell->setAttribute('s', (string) $dateStyleByColumn[$col]);
+                if (isset($numericStyleByColumn[$col])) $cell->setAttribute('s', (string) $numericStyleByColumn[$col]);
             }
             $estimatedLines = 1;
             foreach ($wrapColumns as $wrapIndex => $wrapColumn) {
@@ -143,7 +210,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                     $estimatedLines = max($estimatedLines, (int) ceil(max(1, $length) / max(6, $width * 0.9)));
                 }
             }
-            $row->setAttribute('ht', (string) min(96, max(22, $estimatedLines * 15)));
+            $row->setAttribute('ht', (string) min(180, max(24, $estimatedLines * 18)));
             $row->setAttribute('customHeight', '1');
             $sheetData->appendChild($row);
             $rowNumber++;
@@ -315,7 +382,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $sumServices+=(int)($row['services_amount_snapshot'] ?? 0);
             $rows2[]=[
                 $i+1,
-                $row['file_number_snapshot'] ?? '',
+                is_numeric($row['file_number_snapshot'] ?? null) ? (int) $row['file_number_snapshot'] : ($row['file_number_snapshot'] ?? ''),
                 $row['sponsor_name'] ?? '',
                 $excelDate(is_string($row['departure_date'] ?? null)?$row['departure_date']:null),
                 ($row['orphan_count_snapshot'] ?? null) === null ? null : (int)$row['orphan_count_snapshot'],
@@ -330,10 +397,10 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
-        $newWidths = ['A'=>7,'B'=>27,'C'=>14,'D'=>25,'E'=>25,'F'=>14,'G'=>13,'H'=>20,'I'=>17,'J'=>14,'K'=>14,'L'=>52];
-        $departureWidths = ['A'=>7,'B'=>12,'C'=>29,'D'=>14,'E'=>12,'F'=>14,'G'=>13,'H'=>15,'I'=>54];
-        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L'],$newWidths);
-        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],$departureWidths);
+        $newWidths = ['A'=>7,'B'=>30,'C'=>16,'D'=>30,'E'=>32,'F'=>16,'G'=>15,'H'=>24,'I'=>19,'J'=>18,'K'=>18,'L'=>65];
+        $departureWidths = ['A'=>7,'B'=>12,'C'=>34,'D'=>16,'E'=>12,'F'=>16,'G'=>15,'H'=>17,'I'=>68];
+        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L'],$newWidths,['C']);
+        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],$departureWidths,['D'],['B']);
 
         $dashboardStats = [
             'sponsors' => count($uniqueSponsorIds),
