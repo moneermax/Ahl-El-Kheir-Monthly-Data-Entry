@@ -203,7 +203,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             foreach ($wrapColumns as $wrapIndex => $wrapColumn) {
                 $value = (string) ($values[$columnIndex($wrapColumn)] ?? '');
                 if ($value === '') continue;
-                $width = max(8.0, (float) ($columnWidths[$wrapColumn] ?? 20));
+                $width = max(8.0, (float) ($effectiveColumnWidths[$wrapColumn] ?? 12));
                 foreach (preg_split('/\R/u', $value) ?: [$value] as $line) {
                     $length = preg_match_all('/./us', $line, $unused);
                     if ($length === false) $length = strlen($line);
@@ -236,8 +236,22 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         $dimension=$dom->getElementsByTagNameNS($ns,'dimension')->item(0);
         if ($dimension) $dimension->setAttribute('ref','A1:'.$columnName($columnCount).$last);
         $oldCols = $dom->getElementsByTagNameNS($ns, 'cols')->item(0);
-        if ($oldCols) $oldCols->parentNode?->removeChild($oldCols);
+        // Preserve the exact column widths from the supplied workbook template.
+        // Only replace them when a caller explicitly provides a width map.
+        $effectiveColumnWidths = $columnWidths;
+        if ($effectiveColumnWidths === [] && $oldCols instanceof DOMElement) {
+            foreach ($oldCols->childNodes as $originalCol) {
+                if (!($originalCol instanceof DOMElement) || $originalCol->localName !== 'col') continue;
+                $minCol = (int) $originalCol->getAttribute('min');
+                $maxCol = (int) $originalCol->getAttribute('max');
+                $originalWidth = (float) $originalCol->getAttribute('width');
+                for ($columnNumber = $minCol; $columnNumber <= $maxCol; $columnNumber++) {
+                    $effectiveColumnWidths[$columnName($columnNumber)] = $originalWidth;
+                }
+            }
+        }
         if ($columnWidths !== []) {
+            if ($oldCols) $oldCols->parentNode?->removeChild($oldCols);
             $colsNode = $dom->createElementNS($ns, 'cols');
             foreach ($columnWidths as $column => $width) {
                 $columnNumber = $columnIndex($column) + 1;
@@ -397,10 +411,10 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
-        $newWidths = ['A'=>7,'B'=>30,'C'=>16,'D'=>30,'E'=>32,'F'=>16,'G'=>15,'H'=>24,'I'=>19,'J'=>18,'K'=>18,'L'=>65];
-        $departureWidths = ['A'=>7,'B'=>12,'C'=>34,'D'=>16,'E'=>12,'F'=>16,'G'=>15,'H'=>17,'I'=>68];
-        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L'],$newWidths,['C']);
-        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],$departureWidths,['D'],['B']);
+        // Keep the original template column widths on both register sheets.
+        // Dynamic row heights and wrapping, not wider columns, accommodate long text.
+        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L'],[],['C']);
+        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],[],['D'],['B']);
 
         $dashboardStats = [
             'sponsors' => count($uniqueSponsorIds),
