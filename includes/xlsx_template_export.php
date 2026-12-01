@@ -413,8 +413,8 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 ['كفالات المغادرين (لقطة عند المغادرة)', $stats['departure_sponsorship'], 'SDG — لا تضاف لإجمالي الجدد'],
                 ['خدمات المغادرين (لقطة عند المغادرة)', $stats['departure_services'], 'SDG — لا تضاف لإجمالي الجدد'],
             ];
-            $countMax = max(1, ...array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 0, 3)));
-            $amountMax = max(1, ...array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 3)));
+            $countMax = max(1, ...array_values(array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 0, 3))));
+            $amountMax = max(1, ...array_values(array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 3))));
             $rowNumber = 5;
             foreach ($metrics as $metricIndex => $metric) {
                 $scale = $metricIndex < 3 ? $countMax : $amountMax;
@@ -424,7 +424,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $write($rowNumber + 1, [1=>'تفصيل التبرعات الأخرى حسب النوع',2=>'المبلغ (SDG)',3=>'عدد العمليات',4=>'تمثيل شريطي'], 27);
             $rowNumber += 2;
             uasort($breakdown, static fn(array $a, array $b): int => $b['amount'] <=> $a['amount']);
-            $maxDonation = max(1, ...array_map(static fn(array $item): int => (int) $item['amount'], $breakdown ?: [['amount'=>1,'count'=>0]]));
+            $maxDonation = max(1, ...array_values(array_map(static fn(array $item): int => (int) $item['amount'], $breakdown ?: [['amount'=>1,'count'=>0]])));
             foreach ($breakdown as $type=>$item) {
                 $bar = str_repeat('█', max(1, (int) round(((int) $item['amount'] / $maxDonation) * 24)));
                 $write($rowNumber++, [$type, (int) $item['amount'], (int) $item['count'], $bar], 28);
