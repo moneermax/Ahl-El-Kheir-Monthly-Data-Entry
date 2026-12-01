@@ -236,18 +236,11 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         $dimension=$dom->getElementsByTagNameNS($ns,'dimension')->item(0);
         if ($dimension) $dimension->setAttribute('ref','A1:'.$columnName($columnCount).$last);
         $oldCols = $dom->getElementsByTagNameNS($ns, 'cols')->item(0);
-        // Preserve the exact column widths from the supplied workbook template.
-        // Only replace them when a caller explicitly provides a width map.
         $effectiveColumnWidths = $columnWidths;
         if ($effectiveColumnWidths === [] && $oldCols instanceof DOMElement) {
             foreach ($oldCols->childNodes as $originalCol) {
                 if (!($originalCol instanceof DOMElement) || $originalCol->localName !== 'col') continue;
-                $minCol = (int) $originalCol->getAttribute('min');
-                $maxCol = (int) $originalCol->getAttribute('max');
-                $originalWidth = (float) $originalCol->getAttribute('width');
-                for ($columnNumber = $minCol; $columnNumber <= $maxCol; $columnNumber++) {
-                    $effectiveColumnWidths[$columnName($columnNumber)] = $originalWidth;
-                }
+                for ($n=(int)$originalCol->getAttribute('min'); $n<=(int)$originalCol->getAttribute('max'); $n++) $effectiveColumnWidths[$columnName($n)] = (float)$originalCol->getAttribute('width');
             }
         }
         if ($columnWidths !== []) {
@@ -411,8 +404,6 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
-        // Keep the original template column widths on both register sheets.
-        // Dynamic row heights and wrapping, not wider columns, accommodate long text.
         $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L'],[],['C']);
         $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],[],['D'],['B']);
 
@@ -443,7 +434,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $format->setAttribute('defaultRowHeight', '24');
             $worksheet->appendChild($format);
             $cols = $dom->createElementNS($ns, 'cols');
-            foreach ([['min'=>1,'max'=>1,'width'=>36],['min'=>2,'max'=>2,'width'=>20],['min'=>3,'max'=>3,'width'=>31],['min'=>4,'max'=>4,'width'=>3]] as $spec) {
+            foreach ([['min'=>1,'max'=>1,'width'=>34],['min'=>2,'max'=>2,'width'=>19],['min'=>3,'max'=>3,'width'=>20],['min'=>4,'max'=>4,'width'=>38]] as $spec) {
                 $col = $dom->createElementNS($ns, 'col');
                 foreach ($spec as $key=>$value) $col->setAttribute($key, (string) $value);
                 $col->setAttribute('customWidth', '1');
@@ -452,80 +443,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $worksheet->appendChild($cols);
             $sheetData = $dom->createElementNS($ns, 'sheetData');
             $worksheet->appendChild($sheetData);
-
-            // Add a restrained, professional dashboard palette to the workbook styles.
-            $stylesPath = dirname($path) . '/../styles.xml';
-            $stylesDom = new DOMDocument('1.0', 'UTF-8');
-            $stylesDom->preserveWhiteSpace = false;
-            if (!$stylesDom->load($stylesPath)) throw new RuntimeException('تعذر تحميل أنماط لوحة الإحصائيات.');
-            $styleNs = $ns;
-            $fonts = $stylesDom->getElementsByTagNameNS($styleNs, 'fonts')->item(0);
-            $fills = $stylesDom->getElementsByTagNameNS($styleNs, 'fills')->item(0);
-            $borders = $stylesDom->getElementsByTagNameNS($styleNs, 'borders')->item(0);
-            $xfs = $stylesDom->getElementsByTagNameNS($styleNs, 'cellXfs')->item(0);
-            if (!$fonts || !$fills || !$borders || !$xfs) throw new RuntimeException('بنية أنماط لوحة الإحصائيات غير مكتملة.');
-            $addFont = static function (bool $bold, int $size, string $color) use ($stylesDom, $styleNs, $fonts): int {
-                $font = $stylesDom->createElementNS($styleNs, 'font');
-                if ($bold) $font->appendChild($stylesDom->createElementNS($styleNs, 'b'));
-                $sz = $stylesDom->createElementNS($styleNs, 'sz'); $sz->setAttribute('val', (string)$size); $font->appendChild($sz);
-                $clr = $stylesDom->createElementNS($styleNs, 'color'); $clr->setAttribute('rgb', 'FF'.$color); $font->appendChild($clr);
-                $name = $stylesDom->createElementNS($styleNs, 'name'); $name->setAttribute('val', 'Aptos'); $font->appendChild($name);
-                $fonts->appendChild($font);
-                $fonts->setAttribute('count', (string)$fonts->childNodes->length);
-                return $fonts->childNodes->length - 1;
-            };
-            $addFill = static function (string $color) use ($stylesDom, $styleNs, $fills): int {
-                $fill = $stylesDom->createElementNS($styleNs, 'fill');
-                $pattern = $stylesDom->createElementNS($styleNs, 'patternFill'); $pattern->setAttribute('patternType', 'solid');
-                $fg = $stylesDom->createElementNS($styleNs, 'fgColor'); $fg->setAttribute('rgb', 'FF'.$color); $pattern->appendChild($fg);
-                $bg = $stylesDom->createElementNS($styleNs, 'bgColor'); $bg->setAttribute('indexed', '64'); $pattern->appendChild($bg);
-                $fill->appendChild($pattern); $fills->appendChild($fill);
-                $fills->setAttribute('count', (string)$fills->childNodes->length);
-                return $fills->childNodes->length - 1;
-            };
-            $fontTitle = $addFont(true, 18, 'FFFFFF');
-            $fontSubtitle = $addFont(false, 10, '475569');
-            $fontHeader = $addFont(true, 11, 'FFFFFF');
-            $fontLabel = $addFont(true, 10, '1E293B');
-            $fontValue = $addFont(true, 12, '0F3D5E');
-            $fillNavy = $addFill('123B5D');
-            $fillBlue = $addFill('176B87');
-            $fillPale = $addFill('EAF2F7');
-            $fillWhite = $addFill('FFFFFF');
-            $fillAlt = $addFill('F4F7FA');
-            $border = $stylesDom->createElementNS($styleNs, 'border');
-            foreach (['left','right','top','bottom','diagonal'] as $edge) {
-                $edgeNode = $stylesDom->createElementNS($styleNs, $edge);
-                if ($edge === 'bottom') {
-                    $edgeNode->setAttribute('style', 'thin');
-                    $edgeColor = $stylesDom->createElementNS($styleNs, 'color'); $edgeColor->setAttribute('rgb', 'FFD7E1E8'); $edgeNode->appendChild($edgeColor);
-                }
-                $border->appendChild($edgeNode);
-            }
-            $borders->appendChild($border); $borders->setAttribute('count', (string)$borders->childNodes->length);
-            $addXf = static function (int $font, int $fill, bool $center = false, bool $wrap = true) use ($stylesDom, $styleNs, $xfs): int {
-                $xf = $stylesDom->createElementNS($styleNs, 'xf');
-                $xf->setAttribute('numFmtId', '0'); $xf->setAttribute('fontId', (string)$font);
-                $xf->setAttribute('fillId', (string)$fill); $xf->setAttribute('borderId', '1');
-                $xf->setAttribute('applyFont', '1'); $xf->setAttribute('applyFill', '1');
-                $xf->setAttribute('applyBorder', '1'); $xf->setAttribute('applyAlignment', '1');
-                $alignment = $stylesDom->createElementNS($styleNs, 'alignment');
-                $alignment->setAttribute('vertical', 'center');
-                if ($center) $alignment->setAttribute('horizontal', 'center');
-                if ($wrap) $alignment->setAttribute('wrapText', '1');
-                $xf->appendChild($alignment); $xfs->appendChild($xf);
-                $xfs->setAttribute('count', (string)$xfs->childNodes->length);
-                return $xfs->childNodes->length - 1;
-            };
-            $styleTitle = $addXf($fontTitle, $fillNavy, true);
-            $styleSubtitle = $addXf($fontSubtitle, $fillPale, false);
-            $styleHeader = $addXf($fontHeader, $fillBlue, true);
-            $styleLabel = $addXf($fontLabel, $fillPale, false);
-            $styleValue = $addXf($fontValue, $fillWhite, true);
-            $styleAlt = $addXf($fontLabel, $fillAlt, false);
-            if ($stylesDom->save($stylesPath) === false) throw new RuntimeException('تعذر حفظ أنماط لوحة الإحصائيات.');
-
-            $write = static function (int $rowNumber, array $values, float $height = 24) use ($dom, $ns, $sheetData, $styleTitle, $styleSubtitle, $styleHeader, $styleLabel, $styleValue, $styleAlt): void {
+            $write = static function (int $rowNumber, array $values, float $height = 24) use ($dom, $ns, $sheetData): void {
                 $row = $dom->createElementNS($ns, 'row');
                 $row->setAttribute('r', (string) $rowNumber);
                 $row->setAttribute('ht', (string) $height);
@@ -537,14 +455,6 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                     while ($n > 0) { $remainder = ($n - 1) % 26; $letters = chr(65 + $remainder) . $letters; $n = intdiv($n - 1, 26); }
                     $cell = $dom->createElementNS($ns, 'c');
                     $cell->setAttribute('r', $letters . $rowNumber);
-                    $cell->setAttribute('s', (string)(
-                        $rowNumber === 1 ? $styleTitle :
-                        ($rowNumber === 2 ? $styleSubtitle :
-                        (($rowNumber === 4 || $rowNumber === 14) ? $styleHeader :
-                        (($columnNumber === 2 && $rowNumber >= 5 && $rowNumber <= 12) ? $styleValue :
-                        (($rowNumber >= 5 && $rowNumber <= 12) ? $styleLabel :
-                        (($rowNumber >= 15 && $rowNumber % 2 === 0) ? $styleAlt : $styleLabel)))))
-                    ));
                     if (is_int($value) || is_float($value)) {
                         $v = $dom->createElementNS($ns, 'v');
                         $v->appendChild($dom->createTextNode((string) $value));
@@ -564,7 +474,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             };
             $write(1, [1=>'ملخص وإحصائيات كفلاء المنظمة'], 34);
             $write(2, [1=>'تقرير شهر ' . $monthInput . ' — الأرقام محسوبة مباشرة من سجلات التصدير'], 28);
-            $write(4, [1=>'المؤشر',2=>'القيمة',3=>'الوحدة / التوضيح'], 28);
+            $write(4, [1=>'المؤشر',2=>'القيمة',3=>'الوحدة / التوضيح',4=>'تمثيل شريطي'], 26);
             $metrics = [
                 ['عدد الكفلاء', $stats['sponsors'], 'كفيل مميز'],
                 ['عدد سجلات الكفالة الجديدة', $stats['entries'], 'يتيم / سجل'],
@@ -575,18 +485,22 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 ['كفالات المغادرين (لقطة عند المغادرة)', $stats['departure_sponsorship'], 'SDG — لا تضاف لإجمالي الجدد'],
                 ['خدمات المغادرين (لقطة عند المغادرة)', $stats['departure_services'], 'SDG — لا تضاف لإجمالي الجدد'],
             ];
+            $countMax = max(1, ...array_values(array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 0, 3))));
+            $amountMax = max(1, ...array_values(array_map(static fn(array $m): int => (int) $m[1], array_slice($metrics, 3))));
             $rowNumber = 5;
-            foreach ($metrics as $metric) {
-                $write($rowNumber++, [1=>$metric[0],2=>(int) $metric[1],3=>$metric[2]], 28);
+            foreach ($metrics as $metricIndex => $metric) {
+                $scale = $metricIndex < 3 ? $countMax : $amountMax;
+                $bar = str_repeat('█', max(1, (int) round(((int) $metric[1] / $scale) * 24)));
+                $write($rowNumber++, [1=>$metric[0],2=>(int) $metric[1],3=>$metric[2],4=>$bar], 26);
             }
-            $write($rowNumber + 1, [1=>'تفصيل التبرعات الأخرى حسب النوع',2=>'المبلغ (SDG)',3=>'عدد العمليات'], 29);
+            $write($rowNumber + 1, [1=>'تفصيل التبرعات الأخرى حسب النوع',2=>'المبلغ (SDG)',3=>'عدد العمليات',4=>'تمثيل شريطي'], 27);
             $rowNumber += 2;
             uasort($breakdown, static fn(array $a, array $b): int => $b['amount'] <=> $a['amount']);
-            $donationStartRow = $rowNumber;
+            $maxDonation = max(1, ...array_values(array_map(static fn(array $item): int => (int) $item['amount'], $breakdown ?: [['amount'=>1,'count'=>0]])));
             foreach ($breakdown as $type=>$item) {
-                $write($rowNumber++, [$type, (int) $item['amount'], (int) $item['count']], 28);
+                $bar = str_repeat('█', max(1, (int) round(((int) $item['amount'] / $maxDonation) * 24)));
+                $write($rowNumber++, [$type, (int) $item['amount'], (int) $item['count'], $bar], 28);
             }
-            $donationEndRow = max($donationStartRow, $rowNumber - 1);
             $write($rowNumber + 1, [1=>'ملاحظات منهجية',2=>'الأعداد والمبالغ مأخوذة من سجلات التقرير المحدد. مبالغ المغادرين لقطات تاريخية منفصلة ولا تضاف إلى إجماليات الكفلاء الجدد.'], 36);
             $dimension = $dom->createElementNS($ns, 'dimension');
             $dimension->setAttribute('ref', 'A1:D' . ($rowNumber + 1));
@@ -600,553 +514,6 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $merges->setAttribute('count', '3');
             $worksheet->appendChild($merges);
             if ($dom->save($path) === false) throw new RuntimeException('تعذر إنشاء لوحة الإحصائيات.');
-
-            // Native Excel charts (editable chart objects), not text-character bars.
-            $sheetRelsDir = dirname($path) . '/_rels';
-            if (!is_dir($sheetRelsDir) && !mkdir($sheetRelsDir, 0700, true)) throw new RuntimeException('تعذر إنشاء روابط لوحة الإحصائيات.');
-            $sheetRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-                . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
-                . '</Relationships>';
-            file_put_contents($sheetRelsDir . '/sheet3.xml.rels', $sheetRels);
-
-            $donationEndRow = max($donationStartRow, $rowNumber - 1);
-            $barChart = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                . '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
-                . '<c:date1904 val="0"/><c:lang val="ar-SA"/><c:roundedCorners val="1"/><c:chart>'
-                . '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1500" b="1"/></a:pPr><a:r><a:rPr lang="ar-SA" sz="1500" b="1"/><a:t>مقارنة المبالغ (جنيه سوداني)</a:t></a:r><a:endParaRPr lang="ar-SA"/></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>'
-                . '<c:autoTitleDeleted val="0"/><c:plotArea><c:layout/><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>'
-                . '<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>القيمة (SDG)</c:v></c:tx>'
-                . '<c:spPr><a:solidFill><a:schemeClr val="accent1"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr>'
-                . '<c:cat><c:strRef><c:f>'لوحة الإحصائيات'!$A$8:$A$10</c:f></c:strRef></c:cat>'
-                . '<c:val><c:numRef><c:f>'لوحة الإحصائيات'!$B$8:$B$10</c:f><c:numFmt formatCode="#,##0" sourceLinked="0"/></c:numRef></c:val></c:ser>'
-                . '<c:gapWidth val="65"/><c:overlap val="0"/><c:axId val="501001"/><c:axId val="501002"/></c:barChart>'
-                . '<c:catAx><c:axId val="501001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:tickLblPos val="nextTo"/><c:crossAx val="501002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/></c:catAx>'
-                . '<c:valAx><c:axId val="501002"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/><c:numFmt formatCode="#,##0" sourceLinked="0"/><c:tickLblPos val="nextTo"/><c:crossAx val="501001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>'
-                . '</c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:printSettings><c:headerFooter/><c:pageMargins b="0.5" l="0.5" r="0.5" t="0.5" header="0.2" footer="0.2"/><c:pageSetup/></c:printSettings></c:chartSpace>';
-            $pieChart = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                . '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
-                . '<c:date1904 val="0"/><c:lang val="ar-SA"/><c:roundedCorners val="1"/><c:chart>'
-                . '<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1500" b="1"/></a:pPr><a:r><a:rPr lang="ar-SA" sz="1500" b="1"/><a:t>توزيع التبرعات الأخرى</a:t></a:r><a:endParaRPr lang="ar-SA"/></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>'
-                . '<c:plotArea><c:layout/><c:pieChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/>'
-                . '<c:cat><c:strRef><c:f>'لوحة الإحصائيات'!$A as the first worksheet while retaining both original registers.
-        $workbookPath=$workDir.'/xl/workbook.xml';
-        // The source workbook has a fixed print area from its old data. Expand it to this report.
-        $workbookPath=$workDir.'/xl/workbook.xml';
-        $workbookDom=new DOMDocument('1.0','UTF-8');
-        $workbookDom->preserveWhiteSpace=false;
-        if (!$workbookDom->load($workbookPath)) throw new RuntimeException('تعذر تحديث إعدادات طباعة Excel.');
-        $mainNs='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-        $relsNs='http://schemas.openxmlformats.org/package/2006/relationships';
-        $relationshipId = 'rId1';
-        $relsPath = $workDir . '/xl/_rels/workbook.xml.rels';
-        $relsDom = new DOMDocument('1.0', 'UTF-8');
-        $relsDom->preserveWhiteSpace = false;
-        if (!$relsDom->load($relsPath)) throw new RuntimeException('تعذر قراءة روابط أوراق Excel.');
-        $maxRid = 0;
-        foreach ($relsDom->getElementsByTagNameNS($relsNs, 'Relationship') as $relationship) {
-            if (preg_match('/^rId(\d+)$/', $relationship->getAttribute('Id'), $ridMatch)) $maxRid = max($maxRid, (int) $ridMatch[1]);
-        }
-        $relationshipId = 'rId' . ($maxRid + 1);
-        $dashboardRelationship = $relsDom->createElementNS($relsNs, 'Relationship');
-        $dashboardRelationship->setAttribute('Id', $relationshipId);
-        $dashboardRelationship->setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet');
-        $dashboardRelationship->setAttribute('Target', 'worksheets/sheet3.xml');
-        $relsDom->documentElement->appendChild($dashboardRelationship);
-        if ($relsDom->save($relsPath) === false) throw new RuntimeException('تعذر حفظ روابط أوراق Excel.');
-
-        $typesPath = $workDir . '/[Content_Types].xml';
-        $typesDom = new DOMDocument('1.0', 'UTF-8');
-        $typesDom->preserveWhiteSpace = false;
-        if (!$typesDom->load($typesPath)) throw new RuntimeException('تعذر قراءة أنواع مكونات Excel.');
-        $typesNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
-        $dashboardOverride = $typesDom->createElementNS($typesNs, 'Override');
-        $dashboardOverride->setAttribute('PartName', '/xl/worksheets/sheet3.xml');
-        $dashboardOverride->setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');
-        $typesDom->documentElement->appendChild($dashboardOverride);
-        if ($typesDom->save($typesPath) === false) throw new RuntimeException('تعذر حفظ أنواع مكونات Excel.');
-
-        $sheetsNode = $workbookDom->getElementsByTagNameNS($mainNs, 'sheets')->item(0);
-        if (!$sheetsNode) throw new RuntimeException('قائمة أوراق Excel غير موجودة.');
-        $maxSheetId = 0;
-        foreach ($sheetsNode->getElementsByTagNameNS($mainNs, 'sheet') as $sheetNode) $maxSheetId = max($maxSheetId, (int) $sheetNode->getAttribute('sheetId'));
-        $dashboardSheet = $workbookDom->createElementNS($mainNs, 'sheet');
-        $dashboardSheet->setAttribute('name', 'لوحة الإحصائيات');
-        $dashboardSheet->setAttribute('sheetId', (string) ($maxSheetId + 1));
-        $dashboardSheet->setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'r:id', $relationshipId);
-        $sheetsNode->insertBefore($dashboardSheet, $sheetsNode->firstChild);
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-            if ($view instanceof DOMElement) $view->setAttribute('activeTab', '0');
-        }
-        if (in_array($reportType, ['new', 'departures'], true)) {
-            foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'sheet') as $sheet) {
-                if (!($sheet instanceof DOMElement)) continue;
-                $isNewSheet = str_contains($sheet->getAttribute('name'), 'جدد');
-                $sheet->setAttribute('state', ($reportType === 'new') === $isNewSheet ? 'visible' : 'hidden');
-            }
-            foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-                if ($view instanceof DOMElement) $view->setAttribute('activeTab', $reportType === 'new' ? '0' : '1');
-            }
-        }
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs,'definedName') as $definedName) {
-            if (!($definedName instanceof DOMElement) || $definedName->getAttribute('name') !== '_xlnm.Print_Area') continue;
-            if ($definedName->getAttribute('localSheetId') === '0') {
-                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$L$' . (5 + count($rows1));
-            } elseif ($definedName->getAttribute('localSheetId') === '1') {
-                $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
-            }
-        }
-        $hasDeparturePrintArea = false;
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
-            if ($definedName instanceof DOMElement
-                && $definedName->getAttribute('name') === '_xlnm.Print_Area'
-                && $definedName->getAttribute('localSheetId') === '1') {
-                $hasDeparturePrintArea = true;
-                break;
-            }
-        }
-        if (!$hasDeparturePrintArea) {
-            $definedNames = $workbookDom->getElementsByTagNameNS($mainNs, 'definedNames')->item(0);
-            if (!$definedNames) {
-                $definedNames = $workbookDom->createElementNS($mainNs, 'definedNames');
-                $calcPr = $workbookDom->getElementsByTagNameNS($mainNs, 'calcPr')->item(0);
-                if ($calcPr) $workbookDom->documentElement->insertBefore($definedNames, $calcPr);
-                else $workbookDom->documentElement->appendChild($definedNames);
-            }
-            $departurePrintArea = $workbookDom->createElementNS($mainNs, 'definedName');
-            $departurePrintArea->setAttribute('name', '_xlnm.Print_Area');
-            $departurePrintArea->setAttribute('localSheetId', '1');
-            $departurePrintArea->appendChild($workbookDom->createTextNode("'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2))));
-            $definedNames->appendChild($departurePrintArea);
-        }
-        // Inserting the dashboard at position zero shifts both register sheet indexes by one.
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
-            if ($definedName instanceof DOMElement && $definedName->hasAttribute('localSheetId')) {
-                $definedName->setAttribute('localSheetId', (string) ((int) $definedName->getAttribute('localSheetId') + 1));
-            }
-        }
-        if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
-
-        $output=new ZipArchive();
-        if ($output->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('تعذر إنشاء ملف Excel النهائي.');
-        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS));
-        foreach ($iterator as $file) {
-            if ($file->isFile()) {
-                $relative=substr($file->getPathname(),strlen($workDir)+1);
-                if (!$output->addFile($file->getPathname(),str_replace(DIRECTORY_SEPARATOR,'/',$relative))) throw new RuntimeException('تعذر إضافة مكون إلى ملف Excel.');
-            }
-        }
-        if (!$output->close()) throw new RuntimeException('تعذر إغلاق ملف Excel النهائي.');
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="monthly-'.$reportType.'-'.$monthInput.'.xlsx"');
-        header('Content-Length: '.filesize($tmp));
-        readfile($tmp);
-    } catch (Throwable $e) {
-        http_response_code(500);
-        error_log('Monthly Data Entry XLSX export: '.$e->getMessage());
-        echo 'تعذر إنشاء ملف Excel. راجع سجل أخطاء PHP.';
-    } finally {
-        @unlink($tmp);
-        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($iterator as $item) $item->isDir()?@rmdir($item->getPathname()):@unlink($item->getPathname());
-        @rmdir($workDir);
-    }
-    exit;
-}
- . $donationStartRow . ':$A as the first worksheet while retaining both original registers.
-        $workbookPath=$workDir.'/xl/workbook.xml';
-        // The source workbook has a fixed print area from its old data. Expand it to this report.
-        $workbookPath=$workDir.'/xl/workbook.xml';
-        $workbookDom=new DOMDocument('1.0','UTF-8');
-        $workbookDom->preserveWhiteSpace=false;
-        if (!$workbookDom->load($workbookPath)) throw new RuntimeException('تعذر تحديث إعدادات طباعة Excel.');
-        $mainNs='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-        $relsNs='http://schemas.openxmlformats.org/package/2006/relationships';
-        $relationshipId = 'rId1';
-        $relsPath = $workDir . '/xl/_rels/workbook.xml.rels';
-        $relsDom = new DOMDocument('1.0', 'UTF-8');
-        $relsDom->preserveWhiteSpace = false;
-        if (!$relsDom->load($relsPath)) throw new RuntimeException('تعذر قراءة روابط أوراق Excel.');
-        $maxRid = 0;
-        foreach ($relsDom->getElementsByTagNameNS($relsNs, 'Relationship') as $relationship) {
-            if (preg_match('/^rId(\d+)$/', $relationship->getAttribute('Id'), $ridMatch)) $maxRid = max($maxRid, (int) $ridMatch[1]);
-        }
-        $relationshipId = 'rId' . ($maxRid + 1);
-        $dashboardRelationship = $relsDom->createElementNS($relsNs, 'Relationship');
-        $dashboardRelationship->setAttribute('Id', $relationshipId);
-        $dashboardRelationship->setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet');
-        $dashboardRelationship->setAttribute('Target', 'worksheets/sheet3.xml');
-        $relsDom->documentElement->appendChild($dashboardRelationship);
-        if ($relsDom->save($relsPath) === false) throw new RuntimeException('تعذر حفظ روابط أوراق Excel.');
-
-        $typesPath = $workDir . '/[Content_Types].xml';
-        $typesDom = new DOMDocument('1.0', 'UTF-8');
-        $typesDom->preserveWhiteSpace = false;
-        if (!$typesDom->load($typesPath)) throw new RuntimeException('تعذر قراءة أنواع مكونات Excel.');
-        $typesNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
-        $dashboardOverride = $typesDom->createElementNS($typesNs, 'Override');
-        $dashboardOverride->setAttribute('PartName', '/xl/worksheets/sheet3.xml');
-        $dashboardOverride->setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');
-        $typesDom->documentElement->appendChild($dashboardOverride);
-        if ($typesDom->save($typesPath) === false) throw new RuntimeException('تعذر حفظ أنواع مكونات Excel.');
-
-        $sheetsNode = $workbookDom->getElementsByTagNameNS($mainNs, 'sheets')->item(0);
-        if (!$sheetsNode) throw new RuntimeException('قائمة أوراق Excel غير موجودة.');
-        $maxSheetId = 0;
-        foreach ($sheetsNode->getElementsByTagNameNS($mainNs, 'sheet') as $sheetNode) $maxSheetId = max($maxSheetId, (int) $sheetNode->getAttribute('sheetId'));
-        $dashboardSheet = $workbookDom->createElementNS($mainNs, 'sheet');
-        $dashboardSheet->setAttribute('name', 'لوحة الإحصائيات');
-        $dashboardSheet->setAttribute('sheetId', (string) ($maxSheetId + 1));
-        $dashboardSheet->setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'r:id', $relationshipId);
-        $sheetsNode->insertBefore($dashboardSheet, $sheetsNode->firstChild);
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-            if ($view instanceof DOMElement) $view->setAttribute('activeTab', '0');
-        }
-        if (in_array($reportType, ['new', 'departures'], true)) {
-            foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'sheet') as $sheet) {
-                if (!($sheet instanceof DOMElement)) continue;
-                $isNewSheet = str_contains($sheet->getAttribute('name'), 'جدد');
-                $sheet->setAttribute('state', ($reportType === 'new') === $isNewSheet ? 'visible' : 'hidden');
-            }
-            foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-                if ($view instanceof DOMElement) $view->setAttribute('activeTab', $reportType === 'new' ? '0' : '1');
-            }
-        }
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs,'definedName') as $definedName) {
-            if (!($definedName instanceof DOMElement) || $definedName->getAttribute('name') !== '_xlnm.Print_Area') continue;
-            if ($definedName->getAttribute('localSheetId') === '0') {
-                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$L$' . (5 + count($rows1));
-            } elseif ($definedName->getAttribute('localSheetId') === '1') {
-                $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
-            }
-        }
-        $hasDeparturePrintArea = false;
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
-            if ($definedName instanceof DOMElement
-                && $definedName->getAttribute('name') === '_xlnm.Print_Area'
-                && $definedName->getAttribute('localSheetId') === '1') {
-                $hasDeparturePrintArea = true;
-                break;
-            }
-        }
-        if (!$hasDeparturePrintArea) {
-            $definedNames = $workbookDom->getElementsByTagNameNS($mainNs, 'definedNames')->item(0);
-            if (!$definedNames) {
-                $definedNames = $workbookDom->createElementNS($mainNs, 'definedNames');
-                $calcPr = $workbookDom->getElementsByTagNameNS($mainNs, 'calcPr')->item(0);
-                if ($calcPr) $workbookDom->documentElement->insertBefore($definedNames, $calcPr);
-                else $workbookDom->documentElement->appendChild($definedNames);
-            }
-            $departurePrintArea = $workbookDom->createElementNS($mainNs, 'definedName');
-            $departurePrintArea->setAttribute('name', '_xlnm.Print_Area');
-            $departurePrintArea->setAttribute('localSheetId', '1');
-            $departurePrintArea->appendChild($workbookDom->createTextNode("'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2))));
-            $definedNames->appendChild($departurePrintArea);
-        }
-        // Inserting the dashboard at position zero shifts both register sheet indexes by one.
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
-            if ($definedName instanceof DOMElement && $definedName->hasAttribute('localSheetId')) {
-                $definedName->setAttribute('localSheetId', (string) ((int) $definedName->getAttribute('localSheetId') + 1));
-            }
-        }
-        if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
-
-        $output=new ZipArchive();
-        if ($output->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('تعذر إنشاء ملف Excel النهائي.');
-        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS));
-        foreach ($iterator as $file) {
-            if ($file->isFile()) {
-                $relative=substr($file->getPathname(),strlen($workDir)+1);
-                if (!$output->addFile($file->getPathname(),str_replace(DIRECTORY_SEPARATOR,'/',$relative))) throw new RuntimeException('تعذر إضافة مكون إلى ملف Excel.');
-            }
-        }
-        if (!$output->close()) throw new RuntimeException('تعذر إغلاق ملف Excel النهائي.');
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="monthly-'.$reportType.'-'.$monthInput.'.xlsx"');
-        header('Content-Length: '.filesize($tmp));
-        readfile($tmp);
-    } catch (Throwable $e) {
-        http_response_code(500);
-        error_log('Monthly Data Entry XLSX export: '.$e->getMessage());
-        echo 'تعذر إنشاء ملف Excel. راجع سجل أخطاء PHP.';
-    } finally {
-        @unlink($tmp);
-        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($iterator as $item) $item->isDir()?@rmdir($item->getPathname()):@unlink($item->getPathname());
-        @rmdir($workDir);
-    }
-    exit;
-}
- . $donationEndRow . '</c:f></c:strRef></c:cat>'
-                . '<c:val><c:numRef><c:f>'لوحة الإحصائيات'!$B as the first worksheet while retaining both original registers.
-        $workbookPath=$workDir.'/xl/workbook.xml';
-        // The source workbook has a fixed print area from its old data. Expand it to this report.
-        $workbookPath=$workDir.'/xl/workbook.xml';
-        $workbookDom=new DOMDocument('1.0','UTF-8');
-        $workbookDom->preserveWhiteSpace=false;
-        if (!$workbookDom->load($workbookPath)) throw new RuntimeException('تعذر تحديث إعدادات طباعة Excel.');
-        $mainNs='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-        $relsNs='http://schemas.openxmlformats.org/package/2006/relationships';
-        $relationshipId = 'rId1';
-        $relsPath = $workDir . '/xl/_rels/workbook.xml.rels';
-        $relsDom = new DOMDocument('1.0', 'UTF-8');
-        $relsDom->preserveWhiteSpace = false;
-        if (!$relsDom->load($relsPath)) throw new RuntimeException('تعذر قراءة روابط أوراق Excel.');
-        $maxRid = 0;
-        foreach ($relsDom->getElementsByTagNameNS($relsNs, 'Relationship') as $relationship) {
-            if (preg_match('/^rId(\d+)$/', $relationship->getAttribute('Id'), $ridMatch)) $maxRid = max($maxRid, (int) $ridMatch[1]);
-        }
-        $relationshipId = 'rId' . ($maxRid + 1);
-        $dashboardRelationship = $relsDom->createElementNS($relsNs, 'Relationship');
-        $dashboardRelationship->setAttribute('Id', $relationshipId);
-        $dashboardRelationship->setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet');
-        $dashboardRelationship->setAttribute('Target', 'worksheets/sheet3.xml');
-        $relsDom->documentElement->appendChild($dashboardRelationship);
-        if ($relsDom->save($relsPath) === false) throw new RuntimeException('تعذر حفظ روابط أوراق Excel.');
-
-        $typesPath = $workDir . '/[Content_Types].xml';
-        $typesDom = new DOMDocument('1.0', 'UTF-8');
-        $typesDom->preserveWhiteSpace = false;
-        if (!$typesDom->load($typesPath)) throw new RuntimeException('تعذر قراءة أنواع مكونات Excel.');
-        $typesNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
-        $dashboardOverride = $typesDom->createElementNS($typesNs, 'Override');
-        $dashboardOverride->setAttribute('PartName', '/xl/worksheets/sheet3.xml');
-        $dashboardOverride->setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');
-        $typesDom->documentElement->appendChild($dashboardOverride);
-        if ($typesDom->save($typesPath) === false) throw new RuntimeException('تعذر حفظ أنواع مكونات Excel.');
-
-        $sheetsNode = $workbookDom->getElementsByTagNameNS($mainNs, 'sheets')->item(0);
-        if (!$sheetsNode) throw new RuntimeException('قائمة أوراق Excel غير موجودة.');
-        $maxSheetId = 0;
-        foreach ($sheetsNode->getElementsByTagNameNS($mainNs, 'sheet') as $sheetNode) $maxSheetId = max($maxSheetId, (int) $sheetNode->getAttribute('sheetId'));
-        $dashboardSheet = $workbookDom->createElementNS($mainNs, 'sheet');
-        $dashboardSheet->setAttribute('name', 'لوحة الإحصائيات');
-        $dashboardSheet->setAttribute('sheetId', (string) ($maxSheetId + 1));
-        $dashboardSheet->setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'r:id', $relationshipId);
-        $sheetsNode->insertBefore($dashboardSheet, $sheetsNode->firstChild);
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-            if ($view instanceof DOMElement) $view->setAttribute('activeTab', '0');
-        }
-        if (in_array($reportType, ['new', 'departures'], true)) {
-            foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'sheet') as $sheet) {
-                if (!($sheet instanceof DOMElement)) continue;
-                $isNewSheet = str_contains($sheet->getAttribute('name'), 'جدد');
-                $sheet->setAttribute('state', ($reportType === 'new') === $isNewSheet ? 'visible' : 'hidden');
-            }
-            foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-                if ($view instanceof DOMElement) $view->setAttribute('activeTab', $reportType === 'new' ? '0' : '1');
-            }
-        }
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs,'definedName') as $definedName) {
-            if (!($definedName instanceof DOMElement) || $definedName->getAttribute('name') !== '_xlnm.Print_Area') continue;
-            if ($definedName->getAttribute('localSheetId') === '0') {
-                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$L$' . (5 + count($rows1));
-            } elseif ($definedName->getAttribute('localSheetId') === '1') {
-                $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
-            }
-        }
-        $hasDeparturePrintArea = false;
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
-            if ($definedName instanceof DOMElement
-                && $definedName->getAttribute('name') === '_xlnm.Print_Area'
-                && $definedName->getAttribute('localSheetId') === '1') {
-                $hasDeparturePrintArea = true;
-                break;
-            }
-        }
-        if (!$hasDeparturePrintArea) {
-            $definedNames = $workbookDom->getElementsByTagNameNS($mainNs, 'definedNames')->item(0);
-            if (!$definedNames) {
-                $definedNames = $workbookDom->createElementNS($mainNs, 'definedNames');
-                $calcPr = $workbookDom->getElementsByTagNameNS($mainNs, 'calcPr')->item(0);
-                if ($calcPr) $workbookDom->documentElement->insertBefore($definedNames, $calcPr);
-                else $workbookDom->documentElement->appendChild($definedNames);
-            }
-            $departurePrintArea = $workbookDom->createElementNS($mainNs, 'definedName');
-            $departurePrintArea->setAttribute('name', '_xlnm.Print_Area');
-            $departurePrintArea->setAttribute('localSheetId', '1');
-            $departurePrintArea->appendChild($workbookDom->createTextNode("'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2))));
-            $definedNames->appendChild($departurePrintArea);
-        }
-        // Inserting the dashboard at position zero shifts both register sheet indexes by one.
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
-            if ($definedName instanceof DOMElement && $definedName->hasAttribute('localSheetId')) {
-                $definedName->setAttribute('localSheetId', (string) ((int) $definedName->getAttribute('localSheetId') + 1));
-            }
-        }
-        if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
-
-        $output=new ZipArchive();
-        if ($output->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('تعذر إنشاء ملف Excel النهائي.');
-        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS));
-        foreach ($iterator as $file) {
-            if ($file->isFile()) {
-                $relative=substr($file->getPathname(),strlen($workDir)+1);
-                if (!$output->addFile($file->getPathname(),str_replace(DIRECTORY_SEPARATOR,'/',$relative))) throw new RuntimeException('تعذر إضافة مكون إلى ملف Excel.');
-            }
-        }
-        if (!$output->close()) throw new RuntimeException('تعذر إغلاق ملف Excel النهائي.');
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="monthly-'.$reportType.'-'.$monthInput.'.xlsx"');
-        header('Content-Length: '.filesize($tmp));
-        readfile($tmp);
-    } catch (Throwable $e) {
-        http_response_code(500);
-        error_log('Monthly Data Entry XLSX export: '.$e->getMessage());
-        echo 'تعذر إنشاء ملف Excel. راجع سجل أخطاء PHP.';
-    } finally {
-        @unlink($tmp);
-        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($iterator as $item) $item->isDir()?@rmdir($item->getPathname()):@unlink($item->getPathname());
-        @rmdir($workDir);
-    }
-    exit;
-}
- . $donationStartRow . ':$B as the first worksheet while retaining both original registers.
-        $workbookPath=$workDir.'/xl/workbook.xml';
-        // The source workbook has a fixed print area from its old data. Expand it to this report.
-        $workbookPath=$workDir.'/xl/workbook.xml';
-        $workbookDom=new DOMDocument('1.0','UTF-8');
-        $workbookDom->preserveWhiteSpace=false;
-        if (!$workbookDom->load($workbookPath)) throw new RuntimeException('تعذر تحديث إعدادات طباعة Excel.');
-        $mainNs='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-        $relsNs='http://schemas.openxmlformats.org/package/2006/relationships';
-        $relationshipId = 'rId1';
-        $relsPath = $workDir . '/xl/_rels/workbook.xml.rels';
-        $relsDom = new DOMDocument('1.0', 'UTF-8');
-        $relsDom->preserveWhiteSpace = false;
-        if (!$relsDom->load($relsPath)) throw new RuntimeException('تعذر قراءة روابط أوراق Excel.');
-        $maxRid = 0;
-        foreach ($relsDom->getElementsByTagNameNS($relsNs, 'Relationship') as $relationship) {
-            if (preg_match('/^rId(\d+)$/', $relationship->getAttribute('Id'), $ridMatch)) $maxRid = max($maxRid, (int) $ridMatch[1]);
-        }
-        $relationshipId = 'rId' . ($maxRid + 1);
-        $dashboardRelationship = $relsDom->createElementNS($relsNs, 'Relationship');
-        $dashboardRelationship->setAttribute('Id', $relationshipId);
-        $dashboardRelationship->setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet');
-        $dashboardRelationship->setAttribute('Target', 'worksheets/sheet3.xml');
-        $relsDom->documentElement->appendChild($dashboardRelationship);
-        if ($relsDom->save($relsPath) === false) throw new RuntimeException('تعذر حفظ روابط أوراق Excel.');
-
-        $typesPath = $workDir . '/[Content_Types].xml';
-        $typesDom = new DOMDocument('1.0', 'UTF-8');
-        $typesDom->preserveWhiteSpace = false;
-        if (!$typesDom->load($typesPath)) throw new RuntimeException('تعذر قراءة أنواع مكونات Excel.');
-        $typesNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
-        $dashboardOverride = $typesDom->createElementNS($typesNs, 'Override');
-        $dashboardOverride->setAttribute('PartName', '/xl/worksheets/sheet3.xml');
-        $dashboardOverride->setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');
-        $typesDom->documentElement->appendChild($dashboardOverride);
-        if ($typesDom->save($typesPath) === false) throw new RuntimeException('تعذر حفظ أنواع مكونات Excel.');
-
-        $sheetsNode = $workbookDom->getElementsByTagNameNS($mainNs, 'sheets')->item(0);
-        if (!$sheetsNode) throw new RuntimeException('قائمة أوراق Excel غير موجودة.');
-        $maxSheetId = 0;
-        foreach ($sheetsNode->getElementsByTagNameNS($mainNs, 'sheet') as $sheetNode) $maxSheetId = max($maxSheetId, (int) $sheetNode->getAttribute('sheetId'));
-        $dashboardSheet = $workbookDom->createElementNS($mainNs, 'sheet');
-        $dashboardSheet->setAttribute('name', 'لوحة الإحصائيات');
-        $dashboardSheet->setAttribute('sheetId', (string) ($maxSheetId + 1));
-        $dashboardSheet->setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'r:id', $relationshipId);
-        $sheetsNode->insertBefore($dashboardSheet, $sheetsNode->firstChild);
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-            if ($view instanceof DOMElement) $view->setAttribute('activeTab', '0');
-        }
-        if (in_array($reportType, ['new', 'departures'], true)) {
-            foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'sheet') as $sheet) {
-                if (!($sheet instanceof DOMElement)) continue;
-                $isNewSheet = str_contains($sheet->getAttribute('name'), 'جدد');
-                $sheet->setAttribute('state', ($reportType === 'new') === $isNewSheet ? 'visible' : 'hidden');
-            }
-            foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-                if ($view instanceof DOMElement) $view->setAttribute('activeTab', $reportType === 'new' ? '0' : '1');
-            }
-        }
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs,'definedName') as $definedName) {
-            if (!($definedName instanceof DOMElement) || $definedName->getAttribute('name') !== '_xlnm.Print_Area') continue;
-            if ($definedName->getAttribute('localSheetId') === '0') {
-                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$L$' . (5 + count($rows1));
-            } elseif ($definedName->getAttribute('localSheetId') === '1') {
-                $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
-            }
-        }
-        $hasDeparturePrintArea = false;
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
-            if ($definedName instanceof DOMElement
-                && $definedName->getAttribute('name') === '_xlnm.Print_Area'
-                && $definedName->getAttribute('localSheetId') === '1') {
-                $hasDeparturePrintArea = true;
-                break;
-            }
-        }
-        if (!$hasDeparturePrintArea) {
-            $definedNames = $workbookDom->getElementsByTagNameNS($mainNs, 'definedNames')->item(0);
-            if (!$definedNames) {
-                $definedNames = $workbookDom->createElementNS($mainNs, 'definedNames');
-                $calcPr = $workbookDom->getElementsByTagNameNS($mainNs, 'calcPr')->item(0);
-                if ($calcPr) $workbookDom->documentElement->insertBefore($definedNames, $calcPr);
-                else $workbookDom->documentElement->appendChild($definedNames);
-            }
-            $departurePrintArea = $workbookDom->createElementNS($mainNs, 'definedName');
-            $departurePrintArea->setAttribute('name', '_xlnm.Print_Area');
-            $departurePrintArea->setAttribute('localSheetId', '1');
-            $departurePrintArea->appendChild($workbookDom->createTextNode("'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2))));
-            $definedNames->appendChild($departurePrintArea);
-        }
-        // Inserting the dashboard at position zero shifts both register sheet indexes by one.
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
-            if ($definedName instanceof DOMElement && $definedName->hasAttribute('localSheetId')) {
-                $definedName->setAttribute('localSheetId', (string) ((int) $definedName->getAttribute('localSheetId') + 1));
-            }
-        }
-        if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
-
-        $output=new ZipArchive();
-        if ($output->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('تعذر إنشاء ملف Excel النهائي.');
-        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS));
-        foreach ($iterator as $file) {
-            if ($file->isFile()) {
-                $relative=substr($file->getPathname(),strlen($workDir)+1);
-                if (!$output->addFile($file->getPathname(),str_replace(DIRECTORY_SEPARATOR,'/',$relative))) throw new RuntimeException('تعذر إضافة مكون إلى ملف Excel.');
-            }
-        }
-        if (!$output->close()) throw new RuntimeException('تعذر إغلاق ملف Excel النهائي.');
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="monthly-'.$reportType.'-'.$monthInput.'.xlsx"');
-        header('Content-Length: '.filesize($tmp));
-        readfile($tmp);
-    } catch (Throwable $e) {
-        http_response_code(500);
-        error_log('Monthly Data Entry XLSX export: '.$e->getMessage());
-        echo 'تعذر إنشاء ملف Excel. راجع سجل أخطاء PHP.';
-    } finally {
-        @unlink($tmp);
-        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($iterator as $item) $item->isDir()?@rmdir($item->getPathname()):@unlink($item->getPathname());
-        @rmdir($workDir);
-    }
-    exit;
-}
- . $donationEndRow . '</c:f><c:numFmt formatCode="#,##0" sourceLinked="0"/></c:numRef></c:val>'
-                . '<c:dLbls><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="1"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showLeaderLines val="1"/></c:dLbls>'
-                . '</c:ser><c:firstSliceAng val="270"/></c:pieChart></c:plotArea><c:legend><c:legendPos val="r"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart><c:printSettings><c:headerFooter/><c:pageMargins b="0.5" l="0.5" r="0.5" t="0.5" header="0.2" footer="0.2"/><c:pageSetup/></c:printSettings></c:chartSpace>';
-            $chartsDir = dirname($path) . '/../charts';
-            $drawingsDir = dirname($path) . '/../drawings';
-            if (!is_dir($chartsDir) && !mkdir($chartsDir, 0700, true)) throw new RuntimeException('تعذر إنشاء ملفات الرسوم البيانية.');
-            if (!is_dir($drawingsDir) && !mkdir($drawingsDir, 0700, true)) throw new RuntimeException('تعذر إنشاء لوحة الرسوم البيانية.');
-            file_put_contents($chartsDir . '/chart1.xml', $barChart);
-            file_put_contents($chartsDir . '/chart2.xml', $pieChart);
-            $drawing = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                . '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-                . '<xdr:twoCellAnchor><xdr:from><xdr:col>4</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>14</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>18</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="مقارنة المبالغ"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>'
-                . '<xdr:twoCellAnchor><xdr:from><xdr:col>4</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>19</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>14</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>36</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="3" name="توزيع التبرعات"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rId2"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>';
-            file_put_contents($drawingsDir . '/drawing1.xml', $drawing);
-            file_put_contents($drawingsDir . '/_rels/drawing1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart2.xml"/></Relationships>');
-            $sheetDom = new DOMDocument('1.0', 'UTF-8'); $sheetDom->preserveWhiteSpace = false;
-            if (!$sheetDom->load($path)) throw new RuntimeException('تعذر ربط الرسوم بلوحة الإحصائيات.');
-            $drawingNode = $sheetDom->createElementNS($ns, 'drawing');
-            $drawingNode->setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'r:id', 'rId1');
-            $sheetDom->documentElement->appendChild($drawingNode);
-            if ($sheetDom->save($path) === false) throw new RuntimeException('تعذر حفظ روابط الرسوم البيانية.');
         };
         $buildDashboard($workDir.'/xl/worksheets/sheet3.xml', $dashboardStats, $donationBreakdown, $monthInput);
 
