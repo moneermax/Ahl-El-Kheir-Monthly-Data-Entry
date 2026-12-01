@@ -627,7 +627,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $anchor->appendChild($drawingDom->createElementNS($drawingNs, 'xdr:clientData'));
             $drawing->appendChild($anchor);
         }
-        if ($drawingDom->save($drawingDir . '/drawing1.xml') === false) throw new RuntimeException('تعذر حفظ مواضع الرسوم البيانية.');
+        if ($drawingDom->save($drawingDir . '/drawing3.xml') === false) throw new RuntimeException('تعذر حفظ مواضع الرسوم البيانية.');
 
         $drawingRels = new DOMDocument('1.0', 'UTF-8');
         $drawingRelsRoot = $drawingRels->createElementNS($packageRelNs, 'Relationships');
@@ -640,7 +640,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $drawingRelsRoot->appendChild($rel);
         }
         if (!is_dir($drawingDir . '/_rels')) mkdir($drawingDir . '/_rels', 0700, true);
-        $drawingRels->save($drawingDir . '/_rels/drawing1.xml.rels');
+        $drawingRels->save($drawingDir . '/_rels/drawing3.xml.rels');
 
         $sheetRelsDir = $workDir . '/xl/worksheets/_rels';
         if (!is_dir($sheetRelsDir)) mkdir($sheetRelsDir, 0700, true);
@@ -650,7 +650,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         $sheetDrawingRel = $sheetRels->createElementNS($packageRelNs, 'Relationship');
         $sheetDrawingRel->setAttribute('Id', 'rId1');
         $sheetDrawingRel->setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing');
-        $sheetDrawingRel->setAttribute('Target', '../drawings/drawing1.xml');
+        $sheetDrawingRel->setAttribute('Target', '../drawings/drawing3.xml');
         $sheetRelsRoot->appendChild($sheetDrawingRel);
         $sheetRels->save($sheetRelsDir . '/sheet3.xml.rels');
 
@@ -670,7 +670,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         if (!$typesDom->load($typesPath)) throw new RuntimeException('تعذر تحديث أنواع مكونات الرسوم البيانية.');
         $typesNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
         foreach ([
-            ['/xl/drawings/drawing1.xml','application/vnd.openxmlformats-officedocument.drawing+xml'],
+            ['/xl/drawings/drawing3.xml','application/vnd.openxmlformats-officedocument.drawing+xml'],
             ['/xl/charts/chart1.xml','application/vnd.openxmlformats-officedocument.drawingml.chart+xml'],
             ['/xl/charts/chart2.xml','application/vnd.openxmlformats-officedocument.drawingml.chart+xml'],
         ] as [$part,$contentType]) {
