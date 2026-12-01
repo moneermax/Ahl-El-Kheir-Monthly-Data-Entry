@@ -735,11 +735,16 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         if (in_array($reportType, ['new', 'departures'], true)) {
             foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'sheet') as $sheet) {
                 if (!($sheet instanceof DOMElement)) continue;
-                $isNewSheet = str_contains($sheet->getAttribute('name'), 'جدد');
+                $sheetName = $sheet->getAttribute('name');
+                if ($sheetName === 'لوحة الإحصائيات') {
+                    $sheet->setAttribute('state', 'visible');
+                    continue;
+                }
+                $isNewSheet = str_contains($sheetName, 'جدد');
                 $sheet->setAttribute('state', ($reportType === 'new') === $isNewSheet ? 'visible' : 'hidden');
             }
             foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-                if ($view instanceof DOMElement) $view->setAttribute('activeTab', $reportType === 'new' ? '0' : '1');
+                if ($view instanceof DOMElement) $view->setAttribute('activeTab', $reportType === 'new' ? '0' : '2');
             }
         }
         foreach ($workbookDom->getElementsByTagNameNS($mainNs,'definedName') as $definedName) {
