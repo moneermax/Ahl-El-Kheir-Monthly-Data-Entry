@@ -41,7 +41,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         exit('تعذر إنشاء ملف Excel مؤقت.');
     }
 
-    $buildWorksheet = static function (string $path, int $columnCount, array $rows, array $dynamicMerges, string $title, ?array $total = null, int $totalTemplateRow = 207) use ($columnIndex, $columnName): void {
+    $buildWorksheet = static function (string $path, int $columnCount, array $rows, array $dynamicMerges, string $title, ?array $total = null, int $totalTemplateRow = 207, array $wrapColumns = [], array $columnWidths = []) use ($columnIndex, $columnName, $workDir): void {
         $dom = new DOMDocument('1.0', 'UTF-8');
         $dom->preserveWhiteSpace = false;
         if (!$dom->load($path)) throw new RuntimeException('تعذر قراءة ورقة Excel.');
@@ -60,6 +60,43 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         if (!($prototype instanceof DOMElement)) throw new RuntimeException('صف تنسيق البيانات غير موجود.');
         if ($total !== null && !($totalPrototype instanceof DOMElement)) throw new RuntimeException('صف الإجمالي الأصلي غير موجود في القالب.');
+
+        // Add wrapped text styles derived from each column's existing template style.
+        $wrapStyleByColumn = [];
+        if ($wrapColumns !== []) {
+            $stylesPath = $workDir . '/xl/styles.xml';
+            $stylesDom = new DOMDocument('1.0', 'UTF-8');
+            $stylesDom->preserveWhiteSpace = false;
+            if (!$stylesDom->load($stylesPath)) throw new RuntimeException('تعذر قراءة أنماط Excel.');
+            $cellXfs = $stylesDom->getElementsByTagNameNS($ns, 'cellXfs')->item(0);
+            if (!$cellXfs) throw new RuntimeException('أنماط خلايا Excel غير موجودة.');
+            foreach ($wrapColumns as $wrapColumn) {
+                $baseStyle = 0;
+                foreach ($prototype->childNodes as $prototypeCell) {
+                    if (!($prototypeCell instanceof DOMElement) || $prototypeCell->localName !== 'c') continue;
+                    if (preg_match('/^([A-Z]+)/', $prototypeCell->getAttribute('r'), $columnMatch) && $columnMatch[1] === $wrapColumn) {
+                        $baseStyle = (int) ($prototypeCell->getAttribute('s') ?: 0);
+                        break;
+                    }
+                }
+                $baseXf = $cellXfs->childNodes->item($baseStyle);
+                if (!$baseXf instanceof DOMElement) continue;
+                $wrappedXf = $baseXf->cloneNode(true);
+                foreach ($wrappedXf->childNodes as $child) {
+                    if ($child instanceof DOMElement && $child->localName === 'alignment') $wrappedXf->removeChild($child);
+                }
+                $alignment = $stylesDom->createElementNS($ns, 'alignment');
+                $alignment->setAttribute('wrapText', '1');
+                $alignment->setAttribute('vertical', 'top');
+                $wrappedXf->appendChild($alignment);
+                $wrappedXf->setAttribute('applyAlignment', '1');
+                $newStyleId = $cellXfs->childNodes->length;
+                $cellXfs->appendChild($wrappedXf);
+                $wrapStyleByColumn[$wrapColumn] = $newStyleId;
+            }
+            $cellXfs->setAttribute('count', (string) $cellXfs->childNodes->length);
+            if ($stylesDom->save($stylesPath) === false) throw new RuntimeException('تعذر حفظ أنماط Excel.');
+        }
         while ($sheetData->firstChild) $sheetData->removeChild($sheetData->firstChild);
         foreach ($headers as $header) $sheetData->appendChild($header);
 
@@ -93,7 +130,21 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 $cell->setAttribute('r',$col.$rowNumber);
                 $value=$values[$columnIndex($col)] ?? null;
                 $writeCell($cell,$value,is_int($value)||is_float($value)?'number':'text');
+                if (isset($wrapStyleByColumn[$col])) $cell->setAttribute('s', (string) $wrapStyleByColumn[$col]);
             }
+            $estimatedLines = 1;
+            foreach ($wrapColumns as $wrapIndex => $wrapColumn) {
+                $value = (string) ($values[$columnIndex($wrapColumn)] ?? '');
+                if ($value === '') continue;
+                $width = max(8.0, (float) ($columnWidths[$wrapColumn] ?? 20));
+                foreach (preg_split('/\\R/u', $value) ?: [$value] as $line) {
+                    $length = preg_match_all('/./us', $line, $unused);
+                    if ($length === false) $length = strlen($line);
+                    $estimatedLines = max($estimatedLines, (int) ceil(max(1, $length) / max(6, $width * 0.9)));
+                }
+            }
+            $row->setAttribute('ht', (string) min(96, max(22, $estimatedLines * 15)));
+            $row->setAttribute('customHeight', '1');
             $sheetData->appendChild($row);
             $rowNumber++;
         }
@@ -117,6 +168,21 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         $last=max(4,$rowNumber-1);
         $dimension=$dom->getElementsByTagNameNS($ns,'dimension')->item(0);
         if ($dimension) $dimension->setAttribute('ref','A1:'.$columnName($columnCount).$last);
+        $oldCols = $dom->getElementsByTagNameNS($ns, 'cols')->item(0);
+        if ($oldCols) $oldCols->parentNode?->removeChild($oldCols);
+        if ($columnWidths !== []) {
+            $colsNode = $dom->createElementNS($ns, 'cols');
+            foreach ($columnWidths as $column => $width) {
+                $columnNumber = $columnIndex($column) + 1;
+                $colNode = $dom->createElementNS($ns, 'col');
+                $colNode->setAttribute('min', (string) $columnNumber);
+                $colNode->setAttribute('max', (string) $columnNumber);
+                $colNode->setAttribute('width', (string) $width);
+                $colNode->setAttribute('customWidth', '1');
+                $colsNode->appendChild($colNode);
+            }
+            $sheetData->parentNode->insertBefore($colsNode, $sheetData);
+        }
         $mergeNode=$dom->getElementsByTagNameNS($ns,'mergeCells')->item(0);
         if (!$mergeNode) {
             $mergeNode=$dom->createElementNS($ns,'mergeCells');
@@ -162,11 +228,16 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         $rows1=[];
         $merges1=[];
         $sumSponsorship1=0; $sumServices1=0; $sumDonations1=0;
+        $donationBreakdown=[];
+        $donationRecordCount=0;
+        $entryCount=0;
+        $uniqueSponsorIds=[];
         $excelRow=5;
         foreach ($sponsors as $sponsorIndex=>$sponsor) {
             $sponsorRows=$sponsor['rows'] ?? [];
             $count=count($sponsorRows);
             if ($count===0) continue;
+            if (isset($sponsor['sponsor_id'])) $uniqueSponsorIds[(string) $sponsor['sponsor_id']] = true;
             $first=$excelRow;
             $last=$first+$count-1;
             foreach (['A','B','C'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
@@ -192,11 +263,22 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             }
             $offset=count($rows1);
             foreach ($sponsorRows as $i=>$row) {
+                $entryCount++;
                 $sumSponsorship1+=(int)($row['sponsorship_amount'] ?? 0);
                 $sumServices1+=(int)($row['services_amount'] ?? 0);
                 $items=$row['other_donation_items'] ?? [];
                 $types=[]; $amounts=[];
-                foreach ($items as $item) { $types[]=(string)($item['type'] ?? ''); $amounts[]=(int)($item['amount'] ?? 0); $sumDonations1+=(int)($item['amount'] ?? 0); }
+                foreach ($items as $item) {
+                    $type = trim((string) ($item['type'] ?? '')) ?: 'غير مصنف';
+                    $amount = (int) ($item['amount'] ?? 0);
+                    $types[] = $type;
+                    $amounts[] = $amount;
+                    $sumDonations1 += $amount;
+                    $donationRecordCount++;
+                    if (!isset($donationBreakdown[$type])) $donationBreakdown[$type] = ['amount' => 0, 'count' => 0];
+                    $donationBreakdown[$type]['amount'] += $amount;
+                    $donationBreakdown[$type]['count']++;
+                }
                 $donationAmountCell = count($amounts) === 1
                     ? $amounts[0]
                     : implode("\n", array_map(static fn(int $amount): string => number_format($amount), $amounts));
@@ -248,14 +330,168 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
-        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207);
-        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118);
+        $newWidths = ['A'=>7,'B'=>27,'C'=>14,'D'=>25,'E'=>25,'F'=>14,'G'=>13,'H'=>20,'I'=>17,'J'=>14,'K'=>14,'L'=>52];
+        $departureWidths = ['A'=>7,'B'=>12,'C'=>29,'D'=>14,'E'=>12,'F'=>14,'G'=>13,'H'=>15,'I'=>54];
+        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L'],$newWidths);
+        $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],$departureWidths);
+
+        $dashboardStats = [
+            'sponsors' => count($uniqueSponsorIds),
+            'entries' => $entryCount,
+            'departures' => count($rows2),
+            'sponsorship' => $sumSponsorship1,
+            'services' => $sumServices1,
+            'donations' => $sumDonations1,
+            'donation_count' => $donationRecordCount,
+            'departure_sponsorship' => $sumSponsorship,
+            'departure_services' => $sumServices,
+        ];
+        $buildDashboard = static function (string $path, array $stats, array $breakdown, string $monthInput): void {
+            $ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+            $dom = new DOMDocument('1.0', 'UTF-8');
+            $dom->formatOutput = false;
+            $worksheet = $dom->createElementNS($ns, 'worksheet');
+            $dom->appendChild($worksheet);
+            $views = $dom->createElementNS($ns, 'sheetViews');
+            $view = $dom->createElementNS($ns, 'sheetView');
+            $view->setAttribute('workbookViewId', '0');
+            $view->setAttribute('rightToLeft', '1');
+            $views->appendChild($view);
+            $worksheet->appendChild($views);
+            $format = $dom->createElementNS($ns, 'sheetFormatPr');
+            $format->setAttribute('defaultRowHeight', '24');
+            $worksheet->appendChild($format);
+            $cols = $dom->createElementNS($ns, 'cols');
+            foreach ([['min'=>1,'max'=>1,'width'=>34],['min'=>2,'max'=>2,'width'=>19],['min'=>3,'max'=>3,'width'=>20],['min'=>4,'max'=>4,'width'=>38]] as $spec) {
+                $col = $dom->createElementNS($ns, 'col');
+                foreach ($spec as $key=>$value) $col->setAttribute($key, (string) $value);
+                $col->setAttribute('customWidth', '1');
+                $cols->appendChild($col);
+            }
+            $worksheet->appendChild($cols);
+            $sheetData = $dom->createElementNS($ns, 'sheetData');
+            $worksheet->appendChild($sheetData);
+            $write = static function (int $rowNumber, array $values, float $height = 24) use ($dom, $ns, $sheetData): void {
+                $row = $dom->createElementNS($ns, 'row');
+                $row->setAttribute('r', (string) $rowNumber);
+                $row->setAttribute('ht', (string) $height);
+                $row->setAttribute('customHeight', '1');
+                foreach ($values as $columnNumber=>$value) {
+                    if ($value === null || $value === '') continue;
+                    $letters = '';
+                    $n = $columnNumber;
+                    while ($n > 0) { $remainder = ($n - 1) % 26; $letters = chr(65 + $remainder) . $letters; $n = intdiv($n - 1, 26); }
+                    $cell = $dom->createElementNS($ns, 'c');
+                    $cell->setAttribute('r', $letters . $rowNumber);
+                    if (is_int($value) || is_float($value)) {
+                        $v = $dom->createElementNS($ns, 'v');
+                        $v->appendChild($dom->createTextNode((string) $value));
+                        $cell->appendChild($v);
+                    } else {
+                        $cell->setAttribute('t', 'inlineStr');
+                        $is = $dom->createElementNS($ns, 'is');
+                        $t = $dom->createElementNS($ns, 't');
+                        $t->setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+                        $t->appendChild($dom->createTextNode((string) $value));
+                        $is->appendChild($t);
+                        $cell->appendChild($is);
+                    }
+                    $row->appendChild($cell);
+                }
+                $sheetData->appendChild($row);
+            };
+            $write(1, [1=>'ملخص وإحصائيات كفلاء المنظمة'], 34);
+            $write(2, [1=>'تقرير شهر ' . $monthInput . ' — الأرقام محسوبة مباشرة من سجلات التصدير'], 28);
+            $write(4, [1=>'المؤشر',2=>'القيمة',3=>'الوحدة / التوضيح',4=>'تمثيل شريطي'], 26);
+            $metrics = [
+                ['عدد الكفلاء', $stats['sponsors'], 'كفيل مميز'],
+                ['عدد سجلات الكفالة الجديدة', $stats['entries'], 'يتيم / سجل'],
+                ['عدد حالات المغادرة', $stats['departures'], 'حالة'],
+                ['إجمالي مبالغ الكفالة الجديدة', $stats['sponsorship'], 'SDG'],
+                ['إجمالي الخدمات للكفلاء الجدد', $stats['services'], 'SDG'],
+                ['إجمالي التبرعات الأخرى', $stats['donations'], $stats['donation_count'] . ' عملية تبرع'],
+                ['كفالات المغادرين (لقطة عند المغادرة)', $stats['departure_sponsorship'], 'SDG — لا تضاف لإجمالي الجدد'],
+                ['خدمات المغادرين (لقطة عند المغادرة)', $stats['departure_services'], 'SDG — لا تضاف لإجمالي الجدد'],
+            ];
+            $maxMetric = max(1, ...array_map(static fn(array $m): int => (int) $m[1], $metrics));
+            $rowNumber = 5;
+            foreach ($metrics as $metric) {
+                $bar = str_repeat('█', max(1, (int) round(((int) $metric[1] / $maxMetric) * 24)));
+                $write($rowNumber++, [1=>$metric[0],2=>(int) $metric[1],3=>$metric[2],4=>$bar], 26);
+            }
+            $write($rowNumber + 1, [1=>'تفصيل التبرعات الأخرى حسب النوع',2=>'المبلغ (SDG)',3=>'عدد العمليات',4=>'تمثيل شريطي'], 27);
+            $rowNumber += 2;
+            uasort($breakdown, static fn(array $a, array $b): int => $b['amount'] <=> $a['amount']);
+            $maxDonation = max(1, ...array_map(static fn(array $item): int => (int) $item['amount'], $breakdown ?: [['amount'=>1,'count'=>0]]));
+            foreach ($breakdown as $type=>$item) {
+                $bar = str_repeat('█', max(1, (int) round(((int) $item['amount'] / $maxDonation) * 24)));
+                $write($rowNumber++, [$type, (int) $item['amount'], (int) $item['count'], $bar], 28);
+            }
+            $write($rowNumber + 1, [1=>'ملاحظات منهجية',2=>'الأعداد والمبالغ مأخوذة من سجلات التقرير المحدد. مبالغ المغادرين لقطات تاريخية منفصلة ولا تضاف إلى إجماليات الكفلاء الجدد.'], 36);
+            $dimension = $dom->createElementNS($ns, 'dimension');
+            $dimension->setAttribute('ref', 'A1:D' . ($rowNumber + 1));
+            $worksheet->insertBefore($dimension, $views);
+            $merges = $dom->createElementNS($ns, 'mergeCells');
+            foreach (['A1:D1','A2:D2','B'.($rowNumber + 1).':D'.($rowNumber + 1)] as $range) {
+                $merge = $dom->createElementNS($ns, 'mergeCell');
+                $merge->setAttribute('ref', $range);
+                $merges->appendChild($merge);
+            }
+            $merges->setAttribute('count', '3');
+            $worksheet->appendChild($merges);
+            if ($dom->save($path) === false) throw new RuntimeException('تعذر إنشاء لوحة الإحصائيات.');
+        };
+        $buildDashboard($workDir.'/xl/worksheets/sheet3.xml', $dashboardStats, $donationBreakdown, $monthInput);
+
+        // Register the dashboard as the first worksheet while retaining both original registers.
+        $workbookPath=$workDir.'/xl/workbook.xml';
         // The source workbook has a fixed print area from its old data. Expand it to this report.
         $workbookPath=$workDir.'/xl/workbook.xml';
         $workbookDom=new DOMDocument('1.0','UTF-8');
         $workbookDom->preserveWhiteSpace=false;
         if (!$workbookDom->load($workbookPath)) throw new RuntimeException('تعذر تحديث إعدادات طباعة Excel.');
         $mainNs='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+        $relsNs='http://schemas.openxmlformats.org/package/2006/relationships';
+        $relationshipId = 'rId1';
+        $relsPath = $workDir . '/xl/_rels/workbook.xml.rels';
+        $relsDom = new DOMDocument('1.0', 'UTF-8');
+        $relsDom->preserveWhiteSpace = false;
+        if (!$relsDom->load($relsPath)) throw new RuntimeException('تعذر قراءة روابط أوراق Excel.');
+        $maxRid = 0;
+        foreach ($relsDom->getElementsByTagNameNS($relsNs, 'Relationship') as $relationship) {
+            if (preg_match('/^rId(\\d+)$/', $relationship->getAttribute('Id'), $ridMatch)) $maxRid = max($maxRid, (int) $ridMatch[1]);
+        }
+        $relationshipId = 'rId' . ($maxRid + 1);
+        $dashboardRelationship = $relsDom->createElementNS($relsNs, 'Relationship');
+        $dashboardRelationship->setAttribute('Id', $relationshipId);
+        $dashboardRelationship->setAttribute('Type', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet');
+        $dashboardRelationship->setAttribute('Target', 'worksheets/sheet3.xml');
+        $relsDom->documentElement->appendChild($dashboardRelationship);
+        if ($relsDom->save($relsPath) === false) throw new RuntimeException('تعذر حفظ روابط أوراق Excel.');
+
+        $typesPath = $workDir . '/[Content_Types].xml';
+        $typesDom = new DOMDocument('1.0', 'UTF-8');
+        $typesDom->preserveWhiteSpace = false;
+        if (!$typesDom->load($typesPath)) throw new RuntimeException('تعذر قراءة أنواع مكونات Excel.');
+        $typesNs = 'http://schemas.openxmlformats.org/package/2006/content-types';
+        $dashboardOverride = $typesDom->createElementNS($typesNs, 'Override');
+        $dashboardOverride->setAttribute('PartName', '/xl/worksheets/sheet3.xml');
+        $dashboardOverride->setAttribute('ContentType', 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml');
+        $typesDom->documentElement->appendChild($dashboardOverride);
+        if ($typesDom->save($typesPath) === false) throw new RuntimeException('تعذر حفظ أنواع مكونات Excel.');
+
+        $sheetsNode = $workbookDom->getElementsByTagNameNS($mainNs, 'sheets')->item(0);
+        if (!$sheetsNode) throw new RuntimeException('قائمة أوراق Excel غير موجودة.');
+        $maxSheetId = 0;
+        foreach ($sheetsNode->getElementsByTagNameNS($mainNs, 'sheet') as $sheetNode) $maxSheetId = max($maxSheetId, (int) $sheetNode->getAttribute('sheetId'));
+        $dashboardSheet = $workbookDom->createElementNS($mainNs, 'sheet');
+        $dashboardSheet->setAttribute('name', 'لوحة الإحصائيات');
+        $dashboardSheet->setAttribute('sheetId', (string) ($maxSheetId + 1));
+        $dashboardSheet->setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'r:id', $relationshipId);
+        $sheetsNode->insertBefore($dashboardSheet, $sheetsNode->firstChild);
+        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
+            if ($view instanceof DOMElement) $view->setAttribute('activeTab', '0');
+        }
         if (in_array($reportType, ['new', 'departures'], true)) {
             foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'sheet') as $sheet) {
                 if (!($sheet instanceof DOMElement)) continue;
@@ -296,6 +532,12 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $departurePrintArea->setAttribute('localSheetId', '1');
             $departurePrintArea->appendChild($workbookDom->createTextNode("'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2))));
             $definedNames->appendChild($departurePrintArea);
+        }
+        // Inserting the dashboard at position zero shifts both register sheet indexes by one.
+        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
+            if ($definedName instanceof DOMElement && $definedName->hasAttribute('localSheetId')) {
+                $definedName->setAttribute('localSheetId', (string) ((int) $definedName->getAttribute('localSheetId') + 1));
+            }
         }
         if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
 
