@@ -134,6 +134,11 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $mergeNode->appendChild($merge);
         }
         $mergeNode->setAttribute('count',(string)$mergeNode->childNodes->length);
+        // Exported registers must remain editable. A protected template sheet can
+        // leave locked cells (notably departure file numbers and notes) impossible to edit.
+        foreach ($dom->getElementsByTagNameNS($ns,'sheetProtection') as $protection) {
+            $protection->parentNode?->removeChild($protection);
+        }
         foreach ($dom->getElementsByTagNameNS($ns,'pane') as $pane) {
             $pane->setAttribute('ySplit','4');
             $pane->setAttribute('topLeftCell','A5');
