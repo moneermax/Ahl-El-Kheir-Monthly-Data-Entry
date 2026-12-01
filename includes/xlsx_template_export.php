@@ -563,10 +563,10 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             . '<c:chartSpace xmlns:c="' . $chartNs . '" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
             . '<c:lang val="ar-SA"/><c:style val="10"/><c:chart>' . $chartTitle('توزيع التبرعات الأخرى حسب النوع')
             . '<c:plotArea><c:layout/><c:pieChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/>'
+            . '<c:spPr><a:ln><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:prstDash val="solid"/></a:ln></c:spPr>'
             . '<c:cat><c:strRef><c:f>' . htmlspecialchars($pieCatFormula, ENT_XML1, 'UTF-8') . '</c:f></c:strRef></c:cat>'
             . '<c:val><c:numRef><c:f>' . htmlspecialchars($pieValFormula, ENT_XML1, 'UTF-8') . '</c:f><c:numFmt formatCode="#,##0" sourceLinked="0"/></c:numRef></c:val>'
             . '<c:dLbls><c:showPercent val="1"/><c:showLeaderLines val="1"/><c:showVal val="0"/><c:showCatName val="1"/></c:dLbls>'
-            . '<c:spPr><a:ln><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:prstDash val="solid"/></a:ln></c:spPr>'
             . '</c:ser><c:firstSliceAng val="270"/></c:pieChart></c:plotArea>'
             . '<c:legend><c:legendPos val="r"/><c:layout/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>'
             . '<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="D9E2F3"/></a:solidFill></a:ln></c:spPr></c:chartSpace>';
