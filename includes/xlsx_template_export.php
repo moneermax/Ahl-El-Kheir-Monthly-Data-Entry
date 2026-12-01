@@ -184,6 +184,18 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             }
         };
 
+        // Resolve widths before row-height estimation; the former placement below
+        // meant wrapped rows always used the fallback width instead of template widths.
+        $effectiveColumnWidths = $columnWidths;
+        if ($effectiveColumnWidths === [] && $oldCols instanceof DOMElement) {
+            foreach ($oldCols->childNodes as $originalCol) {
+                if (!($originalCol instanceof DOMElement) || $originalCol->localName !== 'col') continue;
+                for ($n=(int)$originalCol->getAttribute('min'); $n<=(int)$originalCol->getAttribute('max'); $n++) {
+                    $effectiveColumnWidths[$columnName($n)] = (float)$originalCol->getAttribute('width');
+                }
+            }
+        }
+
         $rowNumber=5;
         foreach ($rows as $values) {
             $row=$prototype->cloneNode(true);
@@ -200,17 +212,19 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 if (isset($numericStyleByColumn[$col])) $cell->setAttribute('s', (string) $numericStyleByColumn[$col]);
             }
             $estimatedLines = 1;
-            foreach ($wrapColumns as $wrapIndex => $wrapColumn) {
+            foreach ($wrapColumns as $wrapColumn) {
                 $value = (string) ($values[$columnIndex($wrapColumn)] ?? '');
                 if ($value === '') continue;
                 $width = max(8.0, (float) ($effectiveColumnWidths[$wrapColumn] ?? 12));
-                foreach (preg_split('/\R/u', $value) ?: [$value] as $line) {
+                foreach (preg_split('/\\R/u', $value) ?: [$value] as $line) {
                     $length = preg_match_all('/./us', $line, $unused);
                     if ($length === false) $length = strlen($line);
-                    $estimatedLines = max($estimatedLines, (int) ceil(max(1, $length) / max(6, $width * 0.9)));
+                    // Estimate closer to Excel's character capacity; avoid oversized rows.
+                    $estimatedLines = max($estimatedLines, (int) ceil(max(1, $length) / max(8, $width * 1.12)));
                 }
             }
-            $row->setAttribute('ht', (string) min(180, max(24, $estimatedLines * 18)));
+            $rowHeight = min(60, max(20, ($estimatedLines * 14) + 4));
+            $row->setAttribute('ht', (string) $rowHeight);
             $row->setAttribute('customHeight', '1');
             $sheetData->appendChild($row);
             $rowNumber++;
@@ -236,13 +250,6 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         $dimension=$dom->getElementsByTagNameNS($ns,'dimension')->item(0);
         if ($dimension) $dimension->setAttribute('ref','A1:'.$columnName($columnCount).$last);
         $oldCols = $dom->getElementsByTagNameNS($ns, 'cols')->item(0);
-        $effectiveColumnWidths = $columnWidths;
-        if ($effectiveColumnWidths === [] && $oldCols instanceof DOMElement) {
-            foreach ($oldCols->childNodes as $originalCol) {
-                if (!($originalCol instanceof DOMElement) || $originalCol->localName !== 'col') continue;
-                for ($n=(int)$originalCol->getAttribute('min'); $n<=(int)$originalCol->getAttribute('max'); $n++) $effectiveColumnWidths[$columnName($n)] = (float)$originalCol->getAttribute('width');
-            }
-        }
         if ($columnWidths !== []) {
             if ($oldCols) $oldCols->parentNode?->removeChild($oldCols);
             $colsNode = $dom->createElementNS($ns, 'cols');
