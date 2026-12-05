@@ -152,7 +152,7 @@ function mde_report_amount(mixed $value): string {
     <th>قيمة الكفالة</th><th>الخدمات</th><th>تبرعات أخرى (نوع التبرع والقيمة)</th><th>بواسطة</th><th>المشرف</th><th>ملاحظات</th>
    </tr></thead>
    <tbody>
-   <?php $serial = 0; foreach ($sponsors as $sponsor): $serial++; $rowCount = count($sponsor['rows']); $motherRuns = []; foreach ($sponsor['rows'] as $i => $r) { $mid = (string) $r['mother_id']; $motherRuns[$mid][] = $i; } $printedMothers = []; $sponsorNote = ''; foreach ($sponsor['rows'] as $noteRow) { $candidateNote = trim((string) ($noteRow['notes'] ?? '')); if ($candidateNote !== '') { $sponsorNote = $candidateNote; break; } } ?>
+   <?php $serial = 0; foreach ($sponsors as $sponsor): $serial++; $rowCount = count($sponsor['rows']); $motherRuns = []; foreach ($sponsor['rows'] as $i => $r) { $mid = (string) $r['mother_id']; $motherRuns[$mid][] = $i; } $printedMothers = []; $sponsorNotes = []; foreach ($sponsor['rows'] as $noteRow) { $candidateNote = trim((string) ($noteRow['notes'] ?? '')); if ($candidateNote !== '') $sponsorNotes[$candidateNote] = true; } $sponsorNote = implode("\n", array_keys($sponsorNotes)); ?>
     <?php foreach ($sponsor['rows'] as $i => $r): ?>
      <tr>
       <?php if ($i === 0): ?>
