@@ -324,11 +324,12 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             foreach (['A','B','C','L'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
             // Notes are sponsor-level in the monthly report: retain one visible value
             // and merge its cell across every orphan row belonging to this sponsor.
-            $sponsorNote = '';
+            $sponsorNotes = [];
             foreach ($sponsorRows as $noteRow) {
                 $candidateNote = trim((string) ($noteRow['notes'] ?? ''));
-                if ($candidateNote !== '') { $sponsorNote = $candidateNote; break; }
+                if ($candidateNote !== '') $sponsorNotes[$candidateNote] = true;
             }
+            $sponsorNote = implode("\n", array_keys($sponsorNotes));
             // Merge mother names only across consecutive children with the same non-empty mother ID.
             // Grouping all matching IDs globally could merge across unrelated rows.
             $motherGroups=[];
