@@ -152,7 +152,7 @@ function mde_report_amount(mixed $value): string {
     <th>قيمة الكفالة</th><th>الخدمات</th><th>تبرعات أخرى (نوع التبرع والقيمة)</th><th>بواسطة</th><th>المشرف</th><th>ملاحظات</th>
    </tr></thead>
    <tbody>
-   <?php $serial = 0; foreach ($sponsors as $sponsor): $serial++; $rowCount = count($sponsor['rows']); $motherRuns = []; foreach ($sponsor['rows'] as $i => $r) { $mid = (string) $r['mother_id']; $motherRuns[$mid][] = $i; } $printedMothers = []; ?>
+   <?php $serial = 0; foreach ($sponsors as $sponsor): $serial++; $rowCount = count($sponsor['rows']); $motherRuns = []; foreach ($sponsor['rows'] as $i => $r) { $mid = (string) $r['mother_id']; $motherRuns[$mid][] = $i; } $printedMothers = []; $sponsorNote = ''; foreach ($sponsor['rows'] as $noteRow) { $candidateNote = trim((string) ($noteRow['notes'] ?? '')); if ($candidateNote !== '') { $sponsorNote = $candidateNote; break; } } ?>
     <?php foreach ($sponsor['rows'] as $i => $r): ?>
      <tr>
       <?php if ($i === 0): ?>
@@ -169,7 +169,7 @@ function mde_report_amount(mixed $value): string {
       <td><?= mde_h($r['other_donations']) ?></td>
       <td><?= mde_h($r['entered_by']) ?></td>
       <td><?= mde_h($r['supervisor_name']) ?></td>
-      <td><?= mde_h($r['notes']) ?></td>
+      <?php if ($i === 0): ?><td class="grouped" rowspan="<?= $rowCount ?>"><?= mde_h($sponsorNote) ?></td><?php endif; ?>
      </tr>
     <?php endforeach; ?>
    <?php endforeach; ?>
