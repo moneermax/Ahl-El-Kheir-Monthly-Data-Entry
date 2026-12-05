@@ -321,7 +321,14 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             if (isset($sponsor['sponsor_id'])) $uniqueSponsorIds[(string) $sponsor['sponsor_id']] = true;
             $first=$excelRow;
             $last=$first+$count-1;
-            foreach (['A','B','C'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
+            foreach (['A','B','C','L'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
+            // Notes are sponsor-level in the monthly report: retain one visible value
+            // and merge its cell across every orphan row belonging to this sponsor.
+            $sponsorNote = '';
+            foreach ($sponsorRows as $noteRow) {
+                $candidateNote = trim((string) ($noteRow['notes'] ?? ''));
+                if ($candidateNote !== '') { $sponsorNote = $candidateNote; break; }
+            }
             // Merge mother names only across consecutive children with the same non-empty mother ID.
             // Grouping all matching IDs globally could merge across unrelated rows.
             $motherGroups=[];
@@ -375,11 +382,11 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                     $donationAmountCell,
                     $row['entered_by'] ?? '',
                     $row['supervisor_name'] ?? '',
-                    $row['notes'] ?? '',
+                    $i===0 ? $sponsorNote : null,
                 ];
             }
-            // Keep operator, supervisor and notes as independent editable cells on every record.
-            // Do not merge or blank these row-level fields.
+            // Operator and supervisor remain independent row-level fields.
+            // Sponsor notes are represented once in the merged L cell for this sponsor.
             foreach ($motherGroups as $indexes) {
                 for ($j=1;$j<count($indexes);$j++) $rows1[$offset+$indexes[$j]][3]=null;
             }
