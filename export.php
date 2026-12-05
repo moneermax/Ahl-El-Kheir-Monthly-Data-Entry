@@ -135,11 +135,12 @@ $newFlatRows = [];
 $serial = 0;
 foreach ($sponsors as $sponsor) {
     $serial++;
-    $sponsorNote = '';
+    $sponsorNotes = [];
     foreach ($sponsor['rows'] as $noteRow) {
         $candidateNote = trim((string) ($noteRow['notes'] ?? ''));
-        if ($candidateNote !== '') { $sponsorNote = $candidateNote; break; }
+        if ($candidateNote !== '') $sponsorNotes[$candidateNote] = true;
     }
+    $sponsorNote = implode("\n", array_keys($sponsorNotes));
     foreach ($sponsor['rows'] as $rowIndex => $row) {
         $newFlatRows[] = [
             $serial, $sponsor['sponsor_name'], $dateText($sponsor['entry_date']),
