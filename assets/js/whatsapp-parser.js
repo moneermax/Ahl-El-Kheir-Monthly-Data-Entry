@@ -30,7 +30,7 @@ function value(t,labels){const alts=labels.map(x=>x.includes('\\s')?x:esc(x)).jo
 function values(t,labels){const alts=labels.map(x=>x.includes('\\s')?x:esc(x)).join('|');const re=new RegExp('(?:^|[؛;\\n|\\s])\\s*(?:\\d+\\s*[/._)-]\\s*)?(?:'+alts+')(?:\\s*[:=：/\\\\-]\\s*|\\s+|(?=[0-9٠-٩۰-۹]))([^؛;\\n|]+?)'+end,'giu');return [...String(t??'').matchAll(re)].map(m=>clean(m[1])).filter(Boolean);}
 function noteValue(t,labels){const alts=labels.map(esc).join('|');const m=String(t??'').match(new RegExp('(?:^|[؛;\\n|\\s])\\s*(?:'+alts+')[ \\t]*(?:[:=：/\\\\-][ \\t]*)?([^؛;\\n|]+?)'+end,'iu'));return m?clean(m[1]):'';}
 function fileValue(t){return value(t,L.file)||((norm(t).match(/(?:رجعت\s+ل)?ملف(?:ها)?\s*[:=：-]?\s*(\d+)/u)||[])[1]||'');}
-function num(v){const match=norm(v).match(/^\s*([0-9]+)/u);return match?String(Number(match[1])):'';}
+function num(v){const match=norm(v).match(/^\s*([0-9]+(?:[٬,،.][0-9]{3})*)/u);return match?String(Number(match[1].replace(/[٬,،.]/g,''))):'';}
 function leadingNum(t,label){for(const line of String(t??'').split(/\r?\n/)){const m=norm(line).match(new RegExp('(?:^|[\\s؛;|])((?:\\d{1,3}(?:[ ,،٬.]+\\d{3})+)|\\d+)\\s*(?:'+label+')(?![\\u0621-\\u064a])','u'));if(m)return num(m[1]);}return'';}
 function isField(line){const n=norm(line);return !n||ALL.some(x=>n===norm(x)||n.startsWith(norm(x)+' ')||n.startsWith(norm(x)+':'));}
 function looksArabicName(line){const s=clean(stripEmoji(line));return /^[\u0600-\u06ff\u0750-\u077f]+(?:\s+[\u0600-\u06ff\u0750-\u077f]+){0,5}$/u.test(s);}
