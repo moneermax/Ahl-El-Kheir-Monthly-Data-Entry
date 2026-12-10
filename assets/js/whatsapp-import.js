@@ -131,12 +131,14 @@ function setSingleLoadControlsVisible(visible){
  const controls=$('#whatsappSingleLoadControls');
  if(!controls)return;
  if(visible){
-  if(singleLoadControlsFragment)controls.append(singleLoadControlsFragment);
+  if(singleLoadControlsFragment){controls.append(singleLoadControlsFragment);singleLoadControlsFragment=null;}
   controls.hidden=false;
   controls.style.removeProperty('display');
  }else{
-  singleLoadControlsFragment=document.createDocumentFragment();
-  while(controls.firstChild)singleLoadControlsFragment.append(controls.firstChild);
+  if(controls.firstChild){
+   singleLoadControlsFragment=document.createDocumentFragment();
+   while(controls.firstChild)singleLoadControlsFragment.append(controls.firstChild);
+  }
   controls.hidden=true;
   controls.style.setProperty('display','none','important');
  }
