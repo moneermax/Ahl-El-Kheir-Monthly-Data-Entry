@@ -323,7 +323,7 @@ function collectBatch(){
 
 const panel=$('[data-whatsapp-import][data-profile="entry"]');
 if(!panel)return;
-const input=$('#whatsappMessage',panel),analyze=$('#whatsappAnalyze',panel),select=$('#whatsappRecord',panel),apply=$('#whatsappApply',panel),status=$('#whatsappStatus',panel),details=$('#whatsappDetails',panel);
+const input=$('#whatsappMessage',panel),analyze=$('#whatsappAnalyze',panel),apply=$('#whatsappApply',panel),status=$('#whatsappStatus',panel),details=$('#whatsappDetails',panel);
 let records=[],pendingIndex=null;
 const storageKey='mdeWhatsappQueue:entry',pendingKey='mdeWhatsappPending:entry';
 function hasRequiredFields(record){return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0;}
@@ -350,7 +350,7 @@ function restoreQueue(){
   const pendingRaw=sessionStorage.getItem(pendingKey),pending=pendingRaw===null?NaN:Number(pendingRaw);
   if(wasSaved&&Number.isInteger(pending)){saved.records.splice(pending,1);sessionStorage.removeItem(pendingKey);if(!saved.records.length){sessionStorage.removeItem(storageKey);return;}}
   records=saved.records||[];input.value=saved.raw||'';render();
-  status.textContent=wasSaved?'تم حفظ السجل السابق. اختر السجل التالي لتحميله ومراجعته.':'تم استعادة قائمة السجلات من هذه الجلسة.';
+  status.textContent=wasSaved?'تم حفظ السجل السابق.':'تم استعادة قائمة السجلات من هذه الجلسة.';
  }catch(error){sessionStorage.removeItem(storageKey);sessionStorage.removeItem(pendingKey);}
 }
 analyze.addEventListener('click',()=>{
