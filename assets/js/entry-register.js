@@ -73,7 +73,7 @@
   amountCheck.className='totals-status'+(errors.length?' is-bad':'');
   return errors.length===0;
  }
- function refresh(){layout();reindex();updateAmountTotals();}
+ function refresh(){if(entryForm.dataset.batchMode==='1')return;layout();reindex();updateAmountTotals();}
  function newOrphanRow(id){const row=orphanTpl.content.querySelector('tr').cloneNode(true);row.dataset.family=id;return row;}
  function addOrphan(id){
   const group=rowsForFamily(id),row=newOrphanRow(id);
@@ -81,6 +81,7 @@
   refresh();return row;
  }
  function addFamily(){
+  if(entryForm.dataset.batchMode==='1')return null;
   const id=String(nextFamilyId++),cell=motherTpl.content.querySelector('td').cloneNode(true);
   cell.dataset.family=id;motherCells.set(id,cell);
   const row=newOrphanRow(id);families.append(row);
@@ -91,6 +92,7 @@
  $('addFamilyBottom').addEventListener('click',addFamily);
 
  document.addEventListener('click',e=>{
+  if(entryForm.dataset.batchMode==='1')return;
   const t=e.target.closest('button');if(!t)return;
   if(t.matches('.add-orphan')){addOrphan(t.closest('.mother-span-cell').dataset.family).querySelector('.orphan-name').focus();}
   else if(t.matches('.add-donation')){
