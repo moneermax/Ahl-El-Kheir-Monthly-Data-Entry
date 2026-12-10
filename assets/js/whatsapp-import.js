@@ -134,8 +134,10 @@ function showBatchForm(show){
   editor.hidden=false;
   form.dataset.batchMode='1';
  }else{
+  const wasBatch=form.dataset.batchMode==='1';
   editor.hidden=true;
   form.dataset.batchMode='0';
+  if(wasBatch)window.mdeResetSingleRegister?.();
   const payload=$('#whatsappBatchPayload');if(payload)payload.value='';
  }
 }
@@ -196,7 +198,7 @@ function renderBatch(records){
    const children=family.orphans||[],familyId=groupId+'-'+fi;
    const count=Math.max(1,children.length);
    if(children.length){
-    children.forEach(child=>{appendChild(familyId,{name:child,amount:p.sponsorshipAllocation?.[allocationIndex]??0,services:p.servicesAllocation?.[allocationIndex]??0},allocationIndex===0||children.indexOf(child)===0?{mother:family.mother,count}:null);allocationIndex++;});
+    children.forEach((child,ci)=>{appendChild(familyId,{name:child,amount:p.sponsorshipAllocation?.[allocationIndex]??0,services:p.servicesAllocation?.[allocationIndex]??0},ci===0?{mother:family.mother,count}:null);allocationIndex++;});
    }else appendChild(familyId,{name:'',amount:0,services:0},{mother:family.mother,count:1});
   });
   if(!groupRows.length)appendChild(groupId+'-0',{name:'',amount:0,services:0},{mother:'',count:1});
