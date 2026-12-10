@@ -4,7 +4,7 @@
  // no incremental cell-moving to get out of sync.
  const $ = id => document.getElementById(id);
  const families=$('families'),donationTpl=$('donationTemplate'),motherTpl=$('motherCellTemplate'),orphanTpl=$('orphanRowTemplate');
- const sponsorCells=[...$('sponsorCellsTemplate').content.querySelector('tr').children];
+ const sponsorCells=[...$('sponsorCellsTemplate').content.querySelector('tr').children].map(cell=>cell.cloneNode(true));
  const preCells=sponsorCells.slice(0,4),postCells=sponsorCells.slice(4);   // before the mother cell / after the amounts
  const q=sel=>sponsorCells.map(c=>c.querySelector(sel)).find(Boolean);
  const sponsorName=q('#sponsorName'),sponsorType=q('#sponsorType'),fileNumber=q('#fileNumber');
@@ -73,7 +73,7 @@
   amountCheck.className='totals-status'+(errors.length?' is-bad':'');
   return errors.length===0;
  }
- function refresh(){layout();reindex();updateAmountTotals();}
+ function refresh(){if(entryForm.dataset.batchMode==='1')return;layout();reindex();updateAmountTotals();}
  function newOrphanRow(id){const row=orphanTpl.content.querySelector('tr').cloneNode(true);row.dataset.family=id;return row;}
  function addOrphan(id){
   const group=rowsForFamily(id),row=newOrphanRow(id);
@@ -81,6 +81,7 @@
   refresh();return row;
  }
  function addFamily(){
+  if(entryForm.dataset.batchMode==='1')return null;
   const id=String(nextFamilyId++),cell=motherTpl.content.querySelector('td').cloneNode(true);
   cell.dataset.family=id;motherCells.set(id,cell);
   const row=newOrphanRow(id);families.append(row);
@@ -91,6 +92,7 @@
  $('addFamilyBottom').addEventListener('click',addFamily);
 
  document.addEventListener('click',e=>{
+  if(entryForm.dataset.batchMode==='1')return;
   const t=e.target.closest('button');if(!t)return;
   if(t.matches('.add-orphan')){addOrphan(t.closest('.mother-span-cell').dataset.family).querySelector('.orphan-name').focus();}
   else if(t.matches('.add-donation')){
@@ -115,6 +117,7 @@
  // Fast entry: typing replaces the default 0, and Enter moves to the next field instead of submitting.
  families.addEventListener('focusin',e=>{if(e.target.matches('.orphan-amount,.orphan-services'))e.target.select();});
  families.addEventListener('keydown',e=>{
+  if(entryForm.dataset.batchMode==='1')return;
   if(e.key!=='Enter'||e.isComposing||!e.target.matches('.orphan-name,.orphan-amount,.orphan-services'))return;
   e.preventDefault();
   const order=['.orphan-name','.orphan-amount','.orphan-services'],row=e.target.closest('.orphan-row'),idx=order.findIndex(sel=>e.target.matches(sel));
@@ -124,7 +127,8 @@
   addOrphan(row.dataset.family).querySelector('.orphan-name').focus();
  });
 
- families.addEventListener('input',updateAmountTotals);expectedSponsorship.addEventListener('input',updateAmountTotals);expectedServices.addEventListener('input',updateAmountTotals);
- entryForm.addEventListener('submit',event=>{if(!updateAmountTotals()){event.preventDefault();amountCheck.scrollIntoView({behavior:'smooth',block:'center'});}});
+ families.addEventListener('input',()=>{if(entryForm.dataset.batchMode!=='1')updateAmountTotals();});expectedSponsorship.addEventListener('input',updateAmountTotals);expectedServices.addEventListener('input',updateAmountTotals);
+ entryForm.addEventListener('submit',event=>{if(entryForm.dataset.batchMode==='1')return;if(!updateAmountTotals()){event.preventDefault();amountCheck.scrollIntoView({behavior:'smooth',block:'center'});}});
  window.mdeUpdateAmountTotals=updateAmountTotals;
+ window.mdeResetSingleRegister=()=>{families.replaceChildren();motherCells.clear();nextFamilyId=1;addFamily();};
 })();
