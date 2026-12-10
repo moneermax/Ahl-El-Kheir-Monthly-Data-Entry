@@ -270,7 +270,7 @@ function renderBatch(records){
    const mother=motherTemplate.content.querySelector('td').cloneNode(true);mother.dataset.family=id;mother.rowSpan=1;
    const row=orphanTemplate.content.querySelector('tr').cloneNode(true);row.dataset.family=id;row.dataset.batchChild='1';
    row.querySelector('.orphan-name').dataset.field='orphan';row.querySelector('.orphan-amount').dataset.field='amount';row.querySelector('.orphan-services').dataset.field='services';
-   row.prepend(mother);tbodyFor(card).append(row);
+   row.prepend(mother);card.querySelector('.entry-register tbody').append(row);
    const first=card.querySelector('.orphan-row');first?.querySelectorAll('.sponsor-span-cell').forEach(cell=>cell.rowSpan=(Number(cell.rowSpan)||1)+1);
   }
   if(button.matches('.add-orphan')){
@@ -280,11 +280,12 @@ function renderBatch(records){
    const clone=orphanTemplate.content.querySelector('tr').cloneNode(true);clone.dataset.batchChild='1';clone.dataset.family=id;
    clone.querySelector('.orphan-name').dataset.field='orphan';clone.querySelector('.orphan-amount').dataset.field='amount';clone.querySelector('.orphan-services').dataset.field='services';
    rows[rows.length-1].after(clone);mother.rowSpan++;
+   card.querySelector('.orphan-row .sponsor-span-cell')?.setAttribute('rowspan',String(card.querySelectorAll('.orphan-row').length));
   }
   if(button.matches('.remove-orphan')){
    const row=button.closest('.orphan-row'),mother=card.querySelector('.mother-span-cell[data-family="'+row.dataset.family+'"]');
    const same=[...card.querySelectorAll('.orphan-row')].filter(r=>r.dataset.family===row.dataset.family);
-   if(same.length>1){row.remove();if(mother)mother.rowSpan=Math.max(1,mother.rowSpan-1);}
+   if(same.length>1){row.remove();if(mother)mother.rowSpan=Math.max(1,mother.rowSpan-1);card.querySelector('.orphan-row .sponsor-span-cell')?.setAttribute('rowspan',String(card.querySelectorAll('.orphan-row').length));}
   }
   if(button.matches('.remove-family')){
    const mother=button.closest('.mother-span-cell'),id=mother?.dataset.family;
