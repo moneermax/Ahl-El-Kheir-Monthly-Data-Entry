@@ -125,6 +125,6 @@
  });
 
  families.addEventListener('input',updateAmountTotals);expectedSponsorship.addEventListener('input',updateAmountTotals);expectedServices.addEventListener('input',updateAmountTotals);
- entryForm.addEventListener('submit',event=>{if(!updateAmountTotals()){event.preventDefault();amountCheck.scrollIntoView({behavior:'smooth',block:'center'});}});
+ entryForm.addEventListener('submit',event=>{if(entryForm.dataset.batchMode==='1')return;if(!updateAmountTotals()){event.preventDefault();amountCheck.scrollIntoView({behavior:'smooth',block:'center'});}});
  window.mdeUpdateAmountTotals=updateAmountTotals;
 })();
