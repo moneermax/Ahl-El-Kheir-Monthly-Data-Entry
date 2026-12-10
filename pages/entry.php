@@ -85,15 +85,14 @@ $lastSavedSponsorName = $pdo->query(
   <button type="button" class="btn btn-outline-secondary btn-sm" id="whatsappBatchCancel">العودة للإدخال الفردي</button>
  </div>
  <div id="whatsappBatchCards" class="d-grid gap-3"></div>
- <form method="post" id="whatsappBatchForm" class="mt-3">
-  <input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
-  <input type="hidden" name="batch_records" id="whatsappBatchPayload">
+ <div class="mt-3">
   <button type="submit" class="btn btn-success px-4" id="whatsappBatchSave">حفظ جميع الكفلاء معاً</button>
   <div class="small text-muted mt-2">سيتم التراجع عن جميع السجلات إذا فشل حفظ أي كفيل.</div>
- </form>
+ </div>
 </section>
 <form method="post" id="entryForm" class="card p-2 p-md-3">
 <input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
+<input type="hidden" name="batch_records" id="whatsappBatchPayload" value="">
 <div id="entryDuplicateWarning" class="alert alert-warning border-warning border-2 py-2 mb-2" role="status" aria-live="polite" hidden></div>
 <?php if (is_string($lastSavedSponsorName) && trim($lastSavedSponsorName) !== ''): ?>
 <div class="alert alert-danger border-danger border-2 py-2 px-3 mb-2 fw-bold text-center" role="status" aria-live="polite">
