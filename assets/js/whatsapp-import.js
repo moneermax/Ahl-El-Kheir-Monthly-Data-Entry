@@ -152,11 +152,22 @@ function renderBatch(records){
   const p=Parser.buildEntryFormPayload(record),fields=p.fields||{},families=p.families||[];
   const groupId=String(si),groupRows=[];
   const sponsorSource=make(sponsorTemplate,'tr');
-  const sponsorCells=[...sponsorSource.querySelectorAll(':scope > td.sponsor-span-cell')].map(c=>c.cloneNode(true));
-  const sponsorField=(selector)=>sponsorSource.querySelector(selector);
-  if(!sponsorField('#sponsorName')||!sponsorField('#fileNumber')||!sponsorField('#sponsorType')||!sponsorField('#entryDate')||!sponsorField('#entryNotes'))throw new Error('تعذر تحديد حقول الكفيل الأساسية داخل قالب السجل.');
+  // Walk the detached template row directly. This avoids selector-scope failures
+  // when template content is cloned in browsers with differing template handling.
+  const sponsorDescendants=[...sponsorSource.getElementsByTagName('*')];
+  const sponsorCells=[...sponsorSource.children].filter(cell=>cell.classList.contains('sponsor-span-cell')).map(cell=>cell.cloneNode(true));
+  const sponsorField=(selector)=>{
+   if(selector.startsWith('#'))return sponsorDescendants.find(el=>el.id===selector.slice(1))||null;
+   const named=selector.match(/^\\[name=["']?([^"']+)["']?\\]$/);
+   return named?sponsorDescendants.find(el=>el.getAttribute('name')===named[1])||null:null;
+  };
+  const requiredSponsorFields=['#sponsorName','#fileNumber','#sponsorType','#entryDate','#entryNotes'];
+  const missingSponsorFields=requiredSponsorFields.filter(selector=>!sponsorField(selector));
+  if(sponsorCells.length!==6||missingSponsorFields.length)throw new Error('قالب الكفيل غير مطابق: الخلايا '+sponsorCells.length+'؛ الحقول الناقصة '+(missingSponsorFields.join('، ')||'لا يوجد')+'.');
   const assign=(cell,selector,key,value)=>{
-   const el=cell.querySelector(selector);if(!el)return;
+   const descendants=[...cell.getElementsByTagName('*')];
+   const el=selector.startsWith('#')?descendants.find(node=>node.id===selector.slice(1)):descendants.find(node=>node.getAttribute('name')===selector.match(/^\\[name=["']?([^"']+)["']?\\]$/)?.[1]);
+   if(!el)return;
    el.dataset.field=key;
    if(el.matches('select,[data-person-dropdown-value]')){
     const opts=[...el.options],match=opts.find(o=>o.value===value||o.textContent.trim()===value);
