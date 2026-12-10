@@ -148,6 +148,11 @@ function renderBatch(records){
   add(grid,'المشرف (راجع الاسم يدوياً)',p.fields.supervisor,'text','supervisor');
   const notesCell=node('div',{class:'col-12'});notesCell.append(field('ملاحظات مشتركة للكفيل',p.fields.notes,'textarea','notes'));grid.append(notesCell);
   card.append(grid);
+  const reviewWarnings=[];
+  if(p.sponsorshipManual)reviewWarnings.push('تعذر توزيع إجمالي الكفالة بالتساوي؛ راجع مبالغ الأيتام يدوياً.');
+  if(p.servicesManual)reviewWarnings.push('تعذر توزيع إجمالي الخدمات بالتساوي؛ راجع مبالغ الخدمات يدوياً.');
+  if(/مشرف/u.test(record.raw||'')&&!p.fields.supervisor)reviewWarnings.push('اسم المشرف لم يُعتمد تلقائياً؛ راجع النص وأدخل اسماً واحداً واضحاً.');
+  if(reviewWarnings.length){const warning=node('div',{class:'alert alert-warning py-2 small mt-2'},reviewWarnings.join(' '));card.append(warning);}
   const totals=node('div',{class:'row g-2 mt-1'});
   const s=node('div',{class:'col-6'});s.append(field('إجمالي الكفالة الوارد',p.expectedSponsorship,'number','expectedSponsorship'));totals.append(s);
   const v=node('div',{class:'col-6'});v.append(field('إجمالي الخدمات الوارد',p.expectedServices,'number','expectedServices'));totals.append(v);card.append(totals);
