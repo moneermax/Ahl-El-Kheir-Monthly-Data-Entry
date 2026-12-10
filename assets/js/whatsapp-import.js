@@ -126,7 +126,12 @@ function field(labelText,value,kind='text',key='',required=false){
  if(kind==='textarea'){input.rows=3;input.textContent=input.value;}
  wrap.append(input);return wrap;
 }
+function setSingleLoadControlsVisible(visible){
+ const controls=$('#whatsappSingleLoadControls');
+ if(controls){controls.hidden=!visible;controls.style.display=visible?'':'none';}
+}
 function renderBatch(records){
+ setSingleLoadControlsVisible(false);
  const editor=$('#whatsappBatchEditor'),cards=$('#whatsappBatchCards'),single=$('#entryForm');
  if(!editor||!cards)return;
  cards.replaceChildren();
@@ -277,7 +282,7 @@ function renderBatch(records){
  });
  editor.hidden=false;if(single)single.hidden=true;
  const select=$('#whatsappRecord',panel),apply=$('#whatsappApply',panel);
- if(select)select.hidden=true;if(apply)apply.hidden=true;
+ if(select){select.hidden=true;select.style.display='none';}if(apply){apply.hidden=true;apply.style.display='none';}
 }
 function collectBatch(){
  const records=[];
@@ -338,7 +343,7 @@ analyze.addEventListener('click',()=>{
  records=Parser.applyMessageLevelFields(Parser.split(raw).map((part,index)=>Parser.entry(part,index,$('#entryDate')?.value)),raw);
  render();
  if(records.length>1){renderBatch(records);status.textContent='تم العثور على '+records.length+' كفلاء. راجع كل سجل ثم احفظهم معاً.';}
- else {const editor=$('#whatsappBatchEditor');if(editor)editor.hidden=true;const single=$('#entryForm');if(single)single.hidden=false;select.hidden=false;apply.hidden=false;status.textContent='';}
+ else {const editor=$('#whatsappBatchEditor');if(editor)editor.hidden=true;const single=$('#entryForm');if(single)single.hidden=false;setSingleLoadControlsVisible(true);status.textContent='';}
 });
 select.addEventListener('change',render);
 apply.addEventListener('click',()=>{
@@ -376,7 +381,7 @@ if(batchForm)batchForm.addEventListener('submit',event=>{
  if(!window.confirm('سيتم حفظ '+payload.length+' كفلاء في معاملة واحدة. إذا فشل أي سجل فلن يُحفظ أي سجل. هل تريد المتابعة؟'))event.preventDefault();
 });
 const batchCancel=$('#whatsappBatchCancel');
-if(batchCancel)batchCancel.addEventListener('click',()=>{const editor=$('#whatsappBatchEditor');if(editor)editor.hidden=true;const single=$('#entryForm');if(single)single.hidden=false;const select=$('#whatsappRecord',panel),apply=$('#whatsappApply',panel);if(select)select.hidden=false;if(apply)apply.hidden=false;});
+if(batchCancel)batchCancel.addEventListener('click',()=>{const editor=$('#whatsappBatchEditor');if(editor)editor.hidden=true;const single=$('#entryForm');if(single)single.hidden=false;setSingleLoadControlsVisible(true);const select=$('#whatsappRecord',panel),apply=$('#whatsappApply',panel);if(select){select.hidden=false;select.style.display='';}if(apply){apply.hidden=false;apply.style.display='';}});
 
 restoreQueue();
 })();
