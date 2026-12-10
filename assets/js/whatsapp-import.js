@@ -130,78 +130,155 @@ function renderBatch(records){
  const editor=$('#whatsappBatchEditor'),cards=$('#whatsappBatchCards'),single=$('#entryForm');
  if(!editor||!cards)return;
  cards.replaceChildren();
+ const sponsorTemplate=$('#sponsorCellsTemplate'),motherTemplate=$('#motherCellTemplate'),orphanTemplate=$('#orphanRowTemplate');
  records.forEach((record,index)=>{
   const p=Parser.buildEntryFormPayload(record);
-  const card=node('article',{class:'border rounded p-3','data-batch-card':index});
-  const heading=node('h3',{class:'h6 mb-3'},'الكفيل '+(index+1)+' — '+(p.fields.sponsor||'اسم غير محدد'));card.append(heading);
-  const grid=node('div',{class:'row g-2'});
-  const add=(col,label,value,type,key,required=false)=>{const cell=node('div',{class:'col-12 col-md-6'});cell.append(field(label,value,type,key,required));grid.append(cell);};
-  add(grid,'اسم الكفيل',p.fields.sponsor,'text','sponsor',true);
-  add(grid,'رقم الملف',p.fields.file,'text','file');
-  const typeCell=node('div',{class:'col-12 col-md-6'});
-  const typeLabel=node('label',{class:'d-block small fw-semibold mb-2'},'نوع الكفيل');
-  const typeSelect=node('select',{class:'form-select form-select-sm mt-1','data-field':'type'});
-  [['','تلقائي'],['individual','فردي'],['tree','شجرة']].forEach(([v,t])=>typeSelect.append(node('option',{value:v},t)));
-  typeSelect.value=p.fields.type||'';typeLabel.append(typeSelect);typeCell.append(typeLabel);grid.append(typeCell);
-  add(grid,'تاريخ الانضمام',p.fields.date,'date','date',true);
-  add(grid,'بواسطة',p.fields.entered,'text','entered');
-  add(grid,'المشرف (راجع الاسم يدوياً)',p.fields.supervisor,'text','supervisor');
-  const notesCell=node('div',{class:'col-12'});notesCell.append(field('ملاحظات مشتركة للكفيل',p.fields.notes,'textarea','notes'));grid.append(notesCell);
-  card.append(grid);
-  const reviewWarnings=[];
-  if(p.sponsorshipManual)reviewWarnings.push('تعذر توزيع إجمالي الكفالة بالتساوي؛ راجع مبالغ الأيتام يدوياً.');
-  if(p.servicesManual)reviewWarnings.push('تعذر توزيع إجمالي الخدمات بالتساوي؛ راجع مبالغ الخدمات يدوياً.');
-  if(/مشرف/u.test(record.raw||'')&&!p.fields.supervisor)reviewWarnings.push('اسم المشرف لم يُعتمد تلقائياً؛ راجع النص وأدخل اسماً واحداً واضحاً.');
-  if(reviewWarnings.length){const warning=node('div',{class:'alert alert-warning py-2 small mt-2'},reviewWarnings.join(' '));card.append(warning);}
-  const totals=node('div',{class:'row g-2 mt-1'});
-  const s=node('div',{class:'col-6'});s.append(field('إجمالي الكفالة الوارد',p.expectedSponsorship,'number','expectedSponsorship'));totals.append(s);
-  const v=node('div',{class:'col-6'});v.append(field('إجمالي الخدمات الوارد',p.expectedServices,'number','expectedServices'));totals.append(v);card.append(totals);
-  const familyWrap=node('div',{class:'mt-3'});
-  const familyTitle=node('div',{class:'d-flex justify-content-between align-items-center mb-2'});
-  familyTitle.append(node('strong',{},'الأسر والأيتام'));
-  const addFamily=node('button',{type:'button',class:'btn btn-outline-success btn-sm'},'إضافة أم');addFamily.addEventListener('click',()=>familyWrap.append(makeFamily('',[])));
-  familyTitle.append(addFamily);familyWrap.append(familyTitle);
-  let allocationIndex=0;
-  (p.families||[]).forEach(f=>{
-   const children=f.orphans.map(name=>{const child={name,amount:p.sponsorshipAllocation?.[allocationIndex]??'0',services:p.servicesAllocation?.[allocationIndex]??'0'};allocationIndex++;return child;});
-   familyWrap.append(makeFamily(f.mother,children));
+  const card=node('article',{class:'whatsapp-register-card','data-batch-card':index});
+  const heading=node('div',{class:'d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2'});
+  heading.append(node('h3',{class:'h5 mb-0'},'سجل الكفيل '+(index+1)));
+  heading.append(node('span',{class:'badge text-bg-light border'},'مراجعة مستقلة'));
+  card.append(heading);
+  const table=$('#entryRegister').cloneNode(true);
+  table.removeAttribute('id');
+  table.querySelector('tbody').replaceChildren();
+  table.querySelector('tfoot')?.remove();
+  const tbody=table.querySelector('tbody');
+  const families=p.families||[];
+  const rowCount=Math.max(1,families.reduce((sum,f)=>sum+Math.max(1,f.orphans.length),0));
+  let firstRow=null,allocationIndex=0;
+  const sponsorCells=[...sponsorTemplate.content.querySelector('tr').children].map(c=>c.cloneNode(true));
+  const setField=(cell,selector,key,value)=>{
+   const el=cell.querySelector(selector);
+   if(!el)return;
+   el.dataset.field=key;
+   if(el.tagName==='SELECT'){
+    const match=[...el.options].find(o=>o.value===value||o.textContent.trim()===value);
+    if(match)el.value=match.value;
+   }else el.value=String(value??'');
+  };
+  setField(sponsorCells[1],'#sponsorName','sponsor',p.fields.sponsor);
+  setField(sponsorCells[2],'#fileNumber','file',p.fields.file);
+  setField(sponsorCells[2],'#sponsorType','type',p.fields.type);
+  setField(sponsorCells[3],'#entryDate','date',p.fields.date);
+  setField(sponsorCells[4],'[name="entered_by"]','entered',p.fields.entered);
+  setField(sponsorCells[4],'[name="supervisor_name"]','supervisor',p.fields.supervisor);
+  setField(sponsorCells[5],'#entryNotes','notes',p.fields.notes);
+  sponsorCells.forEach(c=>c.rowSpan=rowCount);
+  const appendOrphan=(rowData,familyCell=null)=>{
+   const row=orphanTemplate.content.querySelector('tr').cloneNode(true);
+   row.dataset.batchChild='1';
+   const name=row.querySelector('.orphan-name');name.dataset.field='orphan';name.value=rowData?.name||'';
+   const amount=row.querySelector('.orphan-amount');amount.dataset.field='amount';amount.value=String(rowData?.amount??0);
+   const services=row.querySelector('.orphan-services');services.dataset.field='services';services.value=String(rowData?.services??0);
+   const donations=row.querySelector('.donations');
+   (rowData?.donations||[]).forEach(d=>{
+    const item=$('#donationTemplate').content.cloneNode(true);
+    item.querySelector('.donation-type').value=d.type||'';
+    item.querySelector('.donation-amount').value=d.amount||'';
+    donations.append(item);
+   });
+   if(firstRow===null){
+    firstRow=row;
+    row.prepend(...sponsorCells);
+   }
+   if(familyCell)row.prepend(familyCell);
+   tbody.append(row);
+   return row;
+  };
+  families.forEach((family,fi)=>{
+   const children=family.orphans||[];
+   const mother=motherTemplate.content.querySelector('td').cloneNode(true);
+   mother.querySelector('.mother-name').dataset.mother='1';
+   mother.querySelector('.mother-name').value=family.mother||'';
+   mother.rowSpan=Math.max(1,children.length);
+   children.forEach((child,ci)=>{
+    const row=appendOrphan({
+     name:child,
+     amount:p.sponsorshipAllocation?.[allocationIndex]??0,
+     services:p.servicesAllocation?.[allocationIndex]??0
+    },ci===0?mother:null);
+    allocationIndex++;
+   });
+   if(!children.length)appendOrphan({name:'',amount:0,services:0},mother);
   });
-  card.append(familyWrap);
+  if(!tbody.children.length)appendOrphan({name:'',amount:0,services:0});
+  card.append(table);
+  const totals=node('div',{class:'totals-bar mt-2'});
+  const totalS=node('div',{class:'totals-field'});
+  totalS.append(field('إجمالي الكفالة الوارد',p.expectedSponsorship,'number','expectedSponsorship'));
+  const totalV=node('div',{class:'totals-field'});
+  totalV.append(field('إجمالي الخدمات الوارد',p.expectedServices,'number','expectedServices'));
+  const actual=node('div',{class:'totals-actual'});
+  actual.innerHTML='<div class="small text-secondary">الموزع حالياً</div><div class="fw-bold">الكفالة: <span data-total-s>0</span> · الخدمات: <span data-total-v>0</span></div>';
+  const status=node('div',{class:'totals-status','data-total-status':'1'},'الإجماليات متطابقة أو لم يتم إدخال إجمالي مرجعي.');
+  totals.append(totalS,totalV,actual,status);
+  card.append(totals);
+  const warnings=[];
+  if(p.sponsorshipManual)warnings.push('تعذر توزيع إجمالي الكفالة بالتساوي؛ راجع مبالغ الأيتام يدوياً.');
+  if(p.servicesManual)warnings.push('تعذر توزيع إجمالي الخدمات بالتساوي؛ راجع مبالغ الخدمات يدوياً.');
+  if(/مشرف/u.test(record.raw||'')&&!p.fields.supervisor)warnings.push('اسم المشرف غير محسوم؛ لا تعتمد أي اختيار تلقائي.');
+  if(warnings.length)card.append(node('div',{class:'alert alert-warning py-2 small mt-2'},warnings.join(' ')));
   cards.append(card);
+  updateCardTotals(card);
  });
- function makeFamily(mother,orphans){
-  const box=node('div',{class:'border rounded p-2 mb-2','data-family-row':'1'});
-  const top=node('div',{class:'d-flex gap-2 align-items-center mb-2'});
-  const motherInput=node('input',{class:'form-control form-control-sm','data-mother':'1',placeholder:'اسم الأم',required:true,value:mother||''});
-  const remove=node('button',{type:'button',class:'btn btn-outline-danger btn-sm'},'حذف الأم');remove.addEventListener('click',()=>box.remove());
-  top.append(motherInput,remove);box.append(top);
-  const children=node('div',{class:'d-grid gap-2','data-children':'1'});box.append(children);
-  const addChild=node('button',{type:'button',class:'btn btn-outline-secondary btn-sm mt-2'},'+ يتيم');
-  addChild.addEventListener('click',()=>children.append(makeChild({name:'',amount:'0',services:'0'})));
-  box.append(addChild);(orphans||[]).forEach(o=>children.append(makeChild(typeof o==='string'?{name:o,amount:'0',services:'0'}:o)));
-  if(!orphans?.length)children.append(makeChild({name:'',amount:'0',services:'0'}));
-  return box;
+ function updateCardTotals(card){
+  const sum=key=>[...card.querySelectorAll('[data-batch-child] [data-field="'+key+'"]')].reduce((n,e)=>n+(Number(e.value)||0),0);
+  const s=sum('amount'),v=sum('services');
+  card.querySelector('[data-total-s]').textContent=s.toLocaleString('en-US');
+  card.querySelector('[data-total-v]').textContent=v.toLocaleString('en-US');
+  const expectedS=card.querySelector('[data-field="expectedSponsorship"]')?.value??'';
+  const expectedV=card.querySelector('[data-field="expectedServices"]')?.value??'';
+  const errors=[];
+  if(expectedS!==''&&Number(expectedS)!==s)errors.push('إجمالي الكفالة الموزع لا يطابق الوارد');
+  if(expectedV!==''&&Number(expectedV)!==v)errors.push('إجمالي الخدمات الموزع لا يطابق الوارد');
+  const el=card.querySelector('[data-total-status]');
+  el.textContent=errors.join('، ')||'الإجماليات متطابقة أو لم يتم إدخال إجمالي مرجعي.';
+  el.classList.toggle('is-bad',errors.length>0);
  }
- function makeChild(orphan){
-  const row=node('div',{class:'row g-2 align-items-end','data-child-row':'1'});
-  const name=node('div',{class:'col-12 col-md-6'});name.append(field('اسم اليتيم',orphan.name,'text','orphan',true));
-  const amount=node('div',{class:'col-5 col-md-2'});amount.append(field('الكفالة',orphan.amount,'number','amount',true));
-  const services=node('div',{class:'col-5 col-md-2'});services.append(field('الخدمات',orphan.services,'number','services'));
-  const remove=node('div',{class:'col-2 col-md-2'});const b=node('button',{type:'button',class:'btn btn-outline-danger btn-sm w-100'},'×');b.addEventListener('click',()=>row.remove());remove.append(b);
-  row.append(name,amount,services,remove);return row;
- }
+ cards.addEventListener('input',e=>{const card=e.target.closest('[data-batch-card]');if(card)updateCardTotals(card);});
+ cards.addEventListener('click',e=>{
+  const button=e.target.closest('button');if(!button)return;
+  const card=button.closest('[data-batch-card]');if(!card)return;
+  if(button.matches('.add-orphan')){
+   const mother=button.closest('.mother-span-cell'),id=mother?.dataset.family;
+   const rows=[...card.querySelectorAll('.orphan-row')].filter(r=>r.dataset.family===id);
+   if(!rows.length)return;
+   const clone=orphanTemplate.content.querySelector('tr').cloneNode(true);clone.dataset.batchChild='1';clone.dataset.family=id;
+   rows[rows.length-1].after(clone);mother.rowSpan++;
+  }
+  if(button.matches('.remove-orphan')){
+   const row=button.closest('.orphan-row'),mother=row.previousElementSibling?.classList.contains('mother-span-cell')?row.previousElementSibling:null;
+   const same=[...card.querySelectorAll('.orphan-row')].filter(r=>r.dataset.family===row.dataset.family);
+   if(same.length>1){row.remove();if(mother)mother.rowSpan=Math.max(1,mother.rowSpan-1);}
+  }
+  if(button.matches('.remove-family')){
+   const mother=button.closest('.mother-span-cell'),id=mother?.dataset.family;
+   if(!id)return;
+   card.querySelectorAll('.orphan-row[data-family="'+id+'"]').forEach(r=>r.remove());mother.remove();
+  }
+  updateCardTotals(card);
+ });
  editor.hidden=false;if(single)single.hidden=true;
- const select=$('#whatsappRecord',panel),apply=$('#whatsappApply',panel);if(select)select.hidden=true;if(apply)apply.hidden=true;
+ const select=$('#whatsappRecord',panel),apply=$('#whatsappApply',panel);
+ if(select)select.hidden=true;if(apply)apply.hidden=true;
 }
 function collectBatch(){
  const records=[];
  document.querySelectorAll('[data-batch-card]').forEach(card=>{
   const get=k=>card.querySelector('[data-field="'+k+'"]')?.value?.trim()||'';
   const families=[];
-  card.querySelectorAll('[data-family-row]').forEach(f=>{
-   const mother=f.querySelector('[data-mother]').value.trim(),orphans=[];
-   f.querySelectorAll('[data-child-row]').forEach(o=>orphans.push({name:o.querySelector('[data-field="orphan"]').value.trim(),amount:o.querySelector('[data-field="amount"]').value,services:o.querySelector('[data-field="services"]').value||'0'}));
-   families.push({mother_name:mother,orphans});
+  const table=card.querySelector('.entry-register');
+  table.querySelectorAll('.mother-span-cell').forEach(mother=>{
+   const motherName=mother.querySelector('.mother-name')?.value.trim()||'';
+   const id=mother.dataset.family;
+   const rows=[...table.querySelectorAll('.orphan-row')].filter(row=>row.dataset.family===id);
+   const orphans=rows.map(row=>({
+    name:row.querySelector('.orphan-name')?.value.trim()||'',
+    amount:row.querySelector('.orphan-amount')?.value??'',
+    services:row.querySelector('.orphan-services')?.value||'0',
+    donations:[...row.querySelectorAll('.donation-row')].map(d=>({type:d.querySelector('.donation-type')?.value.trim()||'',amount:d.querySelector('.donation-amount')?.value||''}))
+   }));
+   families.push({mother_name:motherName,orphans});
   });
   records.push({sponsor_name:get('sponsor'),file_number:get('file'),sponsor_type:get('type'),entry_date:get('date'),entered_by:get('entered'),supervisor_name:get('supervisor'),notes:get('notes'),expected_sponsorship_total:get('expectedSponsorship'),expected_services_total:get('expectedServices'),families});
  });
