@@ -126,9 +126,20 @@ function field(labelText,value,kind='text',key='',required=false){
  if(kind==='textarea'){input.rows=3;input.textContent=input.value;}
  wrap.append(input);return wrap;
 }
+let singleLoadControlsFragment=null;
 function setSingleLoadControlsVisible(visible){
  const controls=$('#whatsappSingleLoadControls');
- if(controls){controls.hidden=!visible;controls.style.display=visible?'':'none';}
+ if(!controls)return;
+ if(visible){
+  if(singleLoadControlsFragment)controls.append(singleLoadControlsFragment);
+  controls.hidden=false;
+  controls.style.removeProperty('display');
+ }else{
+  singleLoadControlsFragment=document.createDocumentFragment();
+  while(controls.firstChild)singleLoadControlsFragment.append(controls.firstChild);
+  controls.hidden=true;
+  controls.style.setProperty('display','none','important');
+ }
 }
 function renderBatch(records){
  setSingleLoadControlsVisible(false);
