@@ -249,6 +249,7 @@ function renderBatch(records){
    const id='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
    const mother=motherTemplate.content.querySelector('td').cloneNode(true);mother.dataset.family=id;mother.rowSpan=1;
    const row=orphanTemplate.content.querySelector('tr').cloneNode(true);row.dataset.family=id;row.dataset.batchChild='1';
+   row.querySelector('.orphan-name').dataset.field='orphan';row.querySelector('.orphan-amount').dataset.field='amount';row.querySelector('.orphan-services').dataset.field='services';
    row.prepend(mother);tbodyFor(card).append(row);
    const first=card.querySelector('.orphan-row');first?.querySelectorAll('.sponsor-span-cell').forEach(cell=>cell.rowSpan=(Number(cell.rowSpan)||1)+1);
   }
@@ -257,10 +258,11 @@ function renderBatch(records){
    const rows=[...card.querySelectorAll('.orphan-row')].filter(r=>r.dataset.family===id);
    if(!rows.length)return;
    const clone=orphanTemplate.content.querySelector('tr').cloneNode(true);clone.dataset.batchChild='1';clone.dataset.family=id;
+   clone.querySelector('.orphan-name').dataset.field='orphan';clone.querySelector('.orphan-amount').dataset.field='amount';clone.querySelector('.orphan-services').dataset.field='services';
    rows[rows.length-1].after(clone);mother.rowSpan++;
   }
   if(button.matches('.remove-orphan')){
-   const row=button.closest('.orphan-row'),mother=row.previousElementSibling?.classList.contains('mother-span-cell')?row.previousElementSibling:null;
+   const row=button.closest('.orphan-row'),mother=card.querySelector('.mother-span-cell[data-family="'+row.dataset.family+'"]');
    const same=[...card.querySelectorAll('.orphan-row')].filter(r=>r.dataset.family===row.dataset.family);
    if(same.length>1){row.remove();if(mother)mother.rowSpan=Math.max(1,mother.rowSpan-1);}
   }
@@ -268,6 +270,8 @@ function renderBatch(records){
    const mother=button.closest('.mother-span-cell'),id=mother?.dataset.family;
    if(!id)return;
    card.querySelectorAll('.orphan-row[data-family="'+id+'"]').forEach(r=>r.remove());mother.remove();
+   const remaining=card.querySelectorAll('.orphan-row').length;
+   card.querySelectorAll('.orphan-row:first-child .sponsor-span-cell').forEach(cell=>cell.rowSpan=Math.max(1,remaining));
   }
   updateCardTotals(card);
  });
