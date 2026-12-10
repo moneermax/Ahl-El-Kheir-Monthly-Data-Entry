@@ -16,6 +16,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $records = [$_POST];
         }
+        $seenSponsorNames = [];
+        foreach ($records as $index => $record) {
+            if (!is_array($record)) {
+                throw new InvalidArgumentException('بيانات الكفيل رقم ' . ($index + 1) . ' غير صالحة.');
+            }
+            $name = preg_replace('/\\s+/u', ' ', trim((string) ($record['sponsor_name'] ?? '')));
+            if ($name === '') {
+                throw new InvalidArgumentException('اسم الكفيل رقم ' . ($index + 1) . ' مطلوب.');
+            }
+            if (isset($seenSponsorNames[$name])) {
+                throw new InvalidArgumentException('اسم الكفيل «' . $name . '» مكرر داخل الدفعة. افصل السجلات المتشابهة وراجعها قبل الحفظ.');
+            }
+            $seenSponsorNames[$name] = true;
+        }
         $pdo->beginTransaction();
         $inserted = 0;
         $skipped = 0;
