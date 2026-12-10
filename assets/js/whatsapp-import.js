@@ -219,6 +219,7 @@ function renderBatch(records){
  });
  showBatchForm(true);
  updateBatchTotals();
+ window.dispatchEvent(new Event('mde:batch-rendered'));
 }
 function updateBatchTotals(){
  document.querySelectorAll('[data-sponsor-totals]').forEach(box=>{
