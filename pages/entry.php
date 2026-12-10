@@ -49,6 +49,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $skipped += $result['skipped'];
         }
         $pdo->commit();
+        // Track the last sponsor in the successfully processed submission.
+        // A fully matching re-entry may insert no monthly rows, so relying only
+        // on MAX(monthly_entry.id) would leave the visible "last saved" label stale.
+        $lastSubmittedRecord = $records[array_key_last($records)] ?? [];
+        $lastSubmittedSponsor = trim((string) ($lastSubmittedRecord['sponsor_name'] ?? ''));
+        if ($lastSubmittedSponsor !== '') {
+            $_SESSION['mde_last_saved_sponsor_name'] = $lastSubmittedSponsor;
+        }
         if ($inserted === 0 && $skipped > 0) {
             mde_flash('info', 'لم تتم إضافة صفوف مالية جديدة: تم التعرف على ' . $skipped . ' تخصيصاً مطابقاً موجوداً بالفعل وتخطيه.');
         } elseif ($skipped > 0) {
@@ -64,14 +72,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = $exception instanceof PDOException ? 'تعذر حفظ البيانات. تحقق من عدم تكرار الإدخال وصحة قاعدة البيانات.' : $exception->getMessage();
     }
 }
-$lastSavedSponsorName = $pdo->query(
-    'SELECT sp.sponsor_name
-     FROM mde_monthly_sponsorship_entries me
-     INNER JOIN mde_sponsorships ss ON ss.id = me.sponsorship_id
-     INNER JOIN mde_sponsors sp ON sp.id = ss.sponsor_id
-     ORDER BY me.id DESC
-     LIMIT 1'
-)->fetchColumn();
+$lastSavedSponsorName = $_SESSION['mde_last_saved_sponsor_name'] ?? null;
+if (!is_string($lastSavedSponsorName) || trim($lastSavedSponsorName) === '') {
+    $lastSavedSponsorName = $pdo->query(
+        'SELECT sp.sponsor_name
+         FROM mde_monthly_sponsorship_entries me
+         INNER JOIN mde_sponsorships ss ON ss.id = me.sponsorship_id
+         INNER JOIN mde_sponsors sp ON sp.id = ss.sponsor_id
+         ORDER BY me.id DESC
+         LIMIT 1'
+    )->fetchColumn();
+}
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
