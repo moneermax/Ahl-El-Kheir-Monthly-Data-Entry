@@ -314,9 +314,18 @@ if(registerBody){
   }else if(button.matches('.add-orphan')){
    const related=rowsForFamily();const next=makeBatchOrphan(row.dataset.family,group);related.at(-1).after(next);const mother=related[0].querySelector('.mother-span-cell');if(mother)mother.rowSpan=related.length+1;refreshBatchRowspans(group);
   }else if(button.matches('.remove-orphan')){
-   const related=rowsForFamily();if(related.length>1){row.remove();const mother=related[0].querySelector('.mother-span-cell');if(mother)mother.rowSpan=related.length-1;refreshBatchRowspans(group);}
+   const related=rowsForFamily();if(related.length>1){
+    const mother=row.querySelector('.mother-span-cell');if(mother&&related[1])related[1].prepend(mother);
+    if(groupRows()[0]===row){const sponsor=[...row.querySelectorAll('.sponsor-span-cell')],next=groupRows()[1];if(next){next.prepend(...sponsor.slice(0,4));next.append(...sponsor.slice(4));}}
+    row.remove();refreshBatchRowspans(group);
+   }
   }else if(button.matches('.remove-family')){
-   const related=rowsForFamily();if(groupRows().length>related.length){related.forEach(r=>r.remove());refreshBatchRowspans(group);}
+   const related=rowsForFamily();if(groupRows().length>related.length){
+    const all=groupRows(),wasFirst=all[0]===related[0],sponsor=wasFirst?[...related[0].querySelectorAll('.sponsor-span-cell')]:[];
+    related.forEach(r=>r.remove());
+    if(wasFirst){const next=groupRows()[0];if(next){next.prepend(...sponsor.slice(0,4));next.append(...sponsor.slice(4));}}
+    refreshBatchRowspans(group);
+   }
   }else if(button.matches('.add-donation')){
    row.querySelector('.donations').append($('#donationTemplate').content.cloneNode(true));
   }else if(button.matches('.remove-donation'))button.closest('.donation-row').remove();
