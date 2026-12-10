@@ -266,7 +266,7 @@ if(batchForm)batchForm.addEventListener('submit',event=>{
  payload.forEach((r,i)=>{
   if(!r.sponsor_name)problems.push('اسم الكفيل '+(i+1));
   if(!r.entry_date)problems.push('تاريخ الانضمام للكفيل '+(i+1));
-  if(!r.families.length||r.families.some(f=>!f.mother_name||!f.orphans.length||f.orphans.some(o=>!o.name||o.amount===''||Number(o.amount)<0||Number(o.services)<0)))problems.push('بيانات الأسرة أو المبالغ للكفيل '+(i+1));
+  if(!r.families.length||r.families.some(f=>!f.mother_name||!f.orphans.length||f.orphans.some(o=>!o.name||o.amount===''||!Number.isSafeInteger(Number(o.amount))||Number(o.amount)<0||!Number.isSafeInteger(Number(o.services))||Number(o.services)<0)))problems.push('بيانات الأسرة أو المبالغ للكفيل '+(i+1));
   const totalS=r.families.reduce((n,f)=>n+f.orphans.reduce((x,o)=>x+Number(o.amount||0),0),0);
   const totalV=r.families.reduce((n,f)=>n+f.orphans.reduce((x,o)=>x+Number(o.services||0),0),0);
   if(r.expected_sponsorship_total!==''&&Number(r.expected_sponsorship_total)!==totalS)problems.push('إجمالي الكفالة لا يطابق التوزيع للكفيل '+(i+1));
