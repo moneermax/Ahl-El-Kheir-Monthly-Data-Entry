@@ -132,13 +132,13 @@ function showBatchForm(show){
  if(!form||!editor)return;
  if(show){
   if(!editor.dataset.moved){form.append(editor);editor.dataset.moved='1';}
-  savedFormChildren=[...form.children].filter(el=>el!==editor&&el.id!=='whatsappBatchPayload'&&el.type!=='hidden').map(el=>({el,display:el.style.display}));
-  savedFormChildren.forEach(item=>item.el.style.display='none');
+  savedFormChildren=[...form.children].filter(el=>el!==editor&&el.id!=='whatsappBatchPayload'&&el.type!=='hidden').map(el=>({el,display:el.style.display,controls:[...el.querySelectorAll('input,select,textarea,button')].map(control=>({control,disabled:control.disabled}))}));
+  savedFormChildren.forEach(item=>{item.el.style.display='none';item.controls.forEach(entry=>entry.control.disabled=true);});
   editor.hidden=false;
   form.dataset.batchMode='1';
  }else{
   editor.hidden=true;
-  savedFormChildren.forEach(item=>item.el.style.display=item.display);
+  savedFormChildren.forEach(item=>{item.el.style.display=item.display;item.controls.forEach(entry=>entry.control.disabled=entry.disabled);});
   savedFormChildren=[];
   form.dataset.batchMode='0';
   const payload=$('#whatsappBatchPayload');if(payload)payload.value='';
