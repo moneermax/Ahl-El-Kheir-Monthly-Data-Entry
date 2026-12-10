@@ -157,5 +157,6 @@
   if(event.target.matches('#entryDate,#existingSponsor,[data-field="date"]'))schedule();
  });
  form.addEventListener('submit',schedule);
+ window.addEventListener('mde:batch-rendered',schedule);
  schedule();
 })();
