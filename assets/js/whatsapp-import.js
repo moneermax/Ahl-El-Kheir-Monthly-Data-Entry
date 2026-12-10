@@ -146,7 +146,7 @@ function showBatchForm(show){
 }
 function renderBatch(records){
  const editor=$('#whatsappBatchEditor'),cards=$('#whatsappBatchCards');
- if(!editor||!cards)return;
+ if(!editor||!cards)throw new Error('لم يتم العثور على مساحة عرض سجلات الكفلاء في الصفحة.');
  cards.replaceChildren();
  const sponsorTemplate=$('#sponsorCellsTemplate'),motherTemplate=$('#motherCellTemplate'),orphanTemplate=$('#orphanRowTemplate');
  records.forEach((record,index)=>{
@@ -373,8 +373,14 @@ apply.addEventListener('click',()=>{
   return;
  }
  if(!window.confirm('سيتم تحميل جميع الكفلاء ('+records.length+') في نموذج الإدخال نفسه. لن يتم حفظ أي بيانات الآن. هل تريد المتابعة؟'))return;
- renderBatch(records);
- status.textContent='تم تحميل جميع الكفلاء. راجع السجلات داخل النموذج ثم اضغط حفظ جميع الكفلاء معاً.';
+ try{
+  renderBatch(records);
+  status.textContent='تم تحميل جميع الكفلاء. راجع السجلات داخل النموذج ثم اضغط حفظ جميع الكفلاء معاً.';
+ }catch(error){
+  showBatchForm(false);
+  console.error('WhatsApp multi-sponsor loading failed:',error);
+  status.textContent='فشل تحميل السجلات: '+(error&&error.message?error.message:'خطأ JavaScript غير معروف')+'. لم يتم تغيير بيانات النموذج.';
+ }
 });
 const targetForm=$('#entryForm');
 if(targetForm)targetForm.addEventListener('submit',()=>{
