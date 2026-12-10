@@ -156,7 +156,11 @@ function renderBatch(records){
   familyTitle.append(node('strong',{},'الأسر والأيتام'));
   const addFamily=node('button',{type:'button',class:'btn btn-outline-success btn-sm'},'إضافة أم');addFamily.addEventListener('click',()=>familyWrap.append(makeFamily('',[])));
   familyTitle.append(addFamily);familyWrap.append(familyTitle);
-  (p.families||[]).forEach(f=>familyWrap.append(makeFamily(f.mother,f.orphans.map((name,i)=>({name,amount:p.sponsorshipAllocation?.[familyWrap.querySelectorAll('[data-family-row]').length]??'0',services:'0'})))));
+  let allocationIndex=0;
+  (p.families||[]).forEach(f=>{
+   const children=f.orphans.map(name=>{const child={name,amount:p.sponsorshipAllocation?.[allocationIndex]??'0',services:p.servicesAllocation?.[allocationIndex]??'0'};allocationIndex++;return child;});
+   familyWrap.append(makeFamily(f.mother,children));
+  });
   card.append(familyWrap);
   cards.append(card);
  });
