@@ -126,201 +126,114 @@ function field(labelText,value,kind='text',key='',required=false){
  if(kind==='textarea'){input.rows=3;input.textContent=input.value;}
  wrap.append(input);return wrap;
 }
-let savedFormChildren=[];
 function showBatchForm(show){
  const form=$('#entryForm'),editor=$('#whatsappBatchEditor');
  if(!form||!editor)return;
  if(show){
-  if(!editor.dataset.moved){form.append(editor);editor.dataset.moved='1';}
-  savedFormChildren=[...form.children].filter(el=>el!==editor&&el.id!=='whatsappBatchPayload'&&el.type!=='hidden').map(el=>({el,display:el.style.display,controls:[...el.querySelectorAll('input,select,textarea,button')].map(control=>({control,disabled:control.disabled}))}));
-  savedFormChildren.forEach(item=>{item.el.style.display='none';item.controls.forEach(entry=>entry.control.disabled=true);});
+  if(editor.parentElement!==form)form.insertBefore(editor,$('#entryRegister').closest('.entry-register-wrap'));
   editor.hidden=false;
   form.dataset.batchMode='1';
  }else{
   editor.hidden=true;
-  savedFormChildren.forEach(item=>{item.el.style.display=item.display;item.controls.forEach(entry=>entry.control.disabled=entry.disabled);});
-  savedFormChildren=[];
   form.dataset.batchMode='0';
   const payload=$('#whatsappBatchPayload');if(payload)payload.value='';
  }
 }
 function renderBatch(records){
- const editor=$('#whatsappBatchEditor'),cards=$('#whatsappBatchCards');
- if(!editor||!cards)throw new Error('لم يتم العثور على مساحة عرض سجلات الكفلاء في الصفحة.');
- cards.replaceChildren();
- const sponsorTemplate=$('#sponsorCellsTemplate'),motherTemplate=$('#motherCellTemplate'),orphanTemplate=$('#orphanRowTemplate');
- records.forEach((record,index)=>{
-  const p=Parser.buildEntryFormPayload(record);
-  const card=node('article',{class:'whatsapp-register-card','data-batch-card':index});
-  const heading=node('div',{class:'d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2'});
-  heading.append(node('h3',{class:'h5 mb-0'},'سجل الكفيل '+(index+1)));
-  heading.append(node('span',{class:'badge text-bg-light border'},'مراجعة مستقلة'));
-  card.append(heading);
-  const table=$('#entryRegister').cloneNode(true);
-  table.removeAttribute('id');
-  const oldModeBadge=[...table.querySelectorAll('.badge')].find(el=>el.textContent.includes('كفيل واحد لكل عملية إدخال'));
-  if(oldModeBadge)oldModeBadge.textContent='سجل مستقل ضمن دفعة الإدخال';
-  table.querySelector('tbody').replaceChildren();
-  table.querySelector('tfoot')?.remove();
-  const tbody=table.querySelector('tbody');
-  const families=p.families||[];
-  const rowCount=Math.max(1,families.reduce((sum,f)=>sum+Math.max(1,f.orphans.length),0));
-  let firstRow=null,allocationIndex=0;
-  const sponsorCells=[...sponsorTemplate.content.querySelector('tr').children].map(c=>c.cloneNode(true));
-  const setField=(cell,selector,key,value)=>{
-   const el=cell.querySelector(selector);
-   if(!el)return;
+ const form=$('#entryForm'),tbody=$('#families'),table=$('#entryRegister');
+ const sponsorTemplate=$('#sponsorCellsTemplate'),motherTemplate=$('#motherCellTemplate'),orphanTemplate=$('#orphanRowTemplate'),donationTemplate=$('#donationTemplate');
+ if(!form||!tbody||!table||!sponsorTemplate?.content?.querySelector('tr')||!motherTemplate?.content?.querySelector('td')||!orphanTemplate?.content?.querySelector('tr')||!donationTemplate?.content)throw new Error('قوالب سجل الإدخال غير مكتملة؛ لم يتم تغيير بيانات النموذج.');
+ tbody.replaceChildren();
+ const make=(template,selector)=>{const source=template.content.querySelector(selector);if(!source)throw new Error('قالب غير مكتمل: '+selector);return source.cloneNode(true);};
+ const cleanIds=el=>{el.removeAttribute('id');el.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));};
+ records.forEach((record,si)=>{
+  const p=Parser.buildEntryFormPayload(record),fields=p.fields||{},families=p.families||[];
+  const groupId=String(si),groupRows=[];
+  const sponsorSource=make(sponsorTemplate,'tr');
+  const sponsorCells=[...sponsorSource.children].map(c=>{const x=c.cloneNode(true);cleanIds(x);return x;});
+  if(sponsorCells.length!==6)throw new Error('قالب بيانات الكفيل لا يحتوي على ست خلايا متوقعة.');
+  const assign=(cell,selector,key,value)=>{
+   const el=cell.querySelector(selector);if(!el)return;
    el.dataset.field=key;
-   if(el.tagName==='SELECT'){
-    const match=[...el.options].find(o=>o.value===value||o.textContent.trim()===value);
+   if(el.matches('select,[data-person-dropdown-value]')){
+    const opts=[...el.options],match=opts.find(o=>o.value===value||o.textContent.trim()===value);
     if(match)el.value=match.value;
+    const root=el.closest('[data-person-dropdown]');
+    if(root){const option=[...root.querySelectorAll('[data-person-dropdown-option]')].find(o=>o.dataset.value===el.value);if(option){const toggle=root.querySelector('[data-person-dropdown-toggle]');if(toggle)toggle.textContent=option.textContent.trim();}}
    }else el.value=String(value??'');
   };
-  setField(sponsorCells[1],'#sponsorName','sponsor',p.fields.sponsor);
-  setField(sponsorCells[2],'#fileNumber','file',p.fields.file);
-  setField(sponsorCells[2],'#sponsorType','type',p.fields.type);
-  setField(sponsorCells[3],'#entryDate','date',p.fields.date);
-  setField(sponsorCells[4],'[name="entered_by"]','entered',p.fields.entered);
-  setField(sponsorCells[4],'[name="supervisor_name"]','supervisor',p.fields.supervisor);
-  setField(sponsorCells[5],'#entryNotes','notes',p.fields.notes);
-  sponsorCells.forEach(c=>c.rowSpan=rowCount);
-  const appendOrphan=(rowData,familyCell=null,familyId='batch-0')=>{
-   const row=orphanTemplate.content.querySelector('tr').cloneNode(true);
-   row.dataset.batchChild='1';
-   row.dataset.family=familyId;
-   const name=row.querySelector('.orphan-name');name.dataset.field='orphan';name.value=rowData?.name||'';
-   const amount=row.querySelector('.orphan-amount');amount.dataset.field='amount';amount.value=String(rowData?.amount??0);
-   const services=row.querySelector('.orphan-services');services.dataset.field='services';services.value=String(rowData?.services??0);
-   const donations=row.querySelector('.donations');
-   (rowData?.donations||[]).forEach(d=>{
-    const item=$('#donationTemplate').content.cloneNode(true);
-    item.querySelector('.donation-type').value=d.type||'';
-    item.querySelector('.donation-amount').value=d.amount||'';
-    donations.append(item);
-   });
-   if(firstRow===null){
-    firstRow=row;
-    row.prepend(...sponsorCells);
-   }
-   if(familyCell)row.prepend(familyCell);
-   tbody.append(row);
+  assign(sponsorCells[1],'#sponsorName','sponsor',fields.sponsor);
+  assign(sponsorCells[2],'#fileNumber','file',fields.file);
+  assign(sponsorCells[2],'#sponsorType','type',fields.type);
+  assign(sponsorCells[3],'#entryDate','date',fields.date);
+  assign(sponsorCells[4],'[name="entered_by"]','entered',fields.entered);
+  assign(sponsorCells[4],'[name="supervisor_name"]','supervisor',fields.supervisor);
+  assign(sponsorCells[5],'#entryNotes','notes',fields.notes);
+  const noteCell=sponsorCells[5];
+  const totals=node('div',{class:'small mt-2 border-top pt-2','data-sponsor-totals':groupId});
+  totals.append(field('إجمالي الكفالة الوارد',p.expectedSponsorship,'number','expectedSponsorship'));
+  totals.append(field('إجمالي الخدمات الوارد',p.expectedServices,'number','expectedServices'));
+  const summary=node('div',{class:'small fw-semibold mt-1','data-sponsor-check':'1'},'راجع إجماليات هذا الكفيل.');
+  totals.append(summary);
+  const addFamily=node('button',{type:'button',class:'btn btn-outline-success btn-sm mt-2','data-add-batch-family':'1'},'إضافة أم');
+  totals.append(addFamily);noteCell.append(totals);
+  let allocationIndex=0;
+  const appendChild=(familyId,child,firstOfFamily)=>{
+   const row=make(orphanTemplate,'tr');cleanIds(row);
+   row.dataset.family=familyId;row.dataset.sponsorGroup=groupId;row.dataset.batchChild='1';
+   const name=row.querySelector('.orphan-name'),amount=row.querySelector('.orphan-amount'),services=row.querySelector('.orphan-services');
+   name.dataset.field='orphan';name.value=child?.name||'';
+   amount.dataset.field='amount';amount.value=String(child?.amount??0);
+   services.dataset.field='services';services.value=String(child?.services??0);
+   (child?.donations||[]).forEach(d=>{const frag=donationTemplate.content.cloneNode(true);const type=frag.querySelector('.donation-type'),value=frag.querySelector('.donation-amount');if(type)type.value=d.type||'';if(value)value.value=d.amount||'';row.querySelector('.donations').append(frag);});
+   if(firstOfFamily){const mother=make(motherTemplate,'td');cleanIds(mother);mother.dataset.family=familyId;mother.querySelector('.mother-name').value=firstOfFamily.mother||'';mother.rowSpan=Math.max(1,firstOfFamily.count);row.prepend(mother);}
+   if(!groupRows.length)row.prepend(...sponsorCells.slice(0,4));
+   if(!groupRows.length)row.append(...sponsorCells.slice(4));
+   tbody.append(row);groupRows.push(row);
    return row;
   };
   families.forEach((family,fi)=>{
-   const children=family.orphans||[];
-   const mother=motherTemplate.content.querySelector('td').cloneNode(true);
-   mother.querySelector('.mother-name').dataset.mother='1';
-   mother.querySelector('.mother-name').value=family.mother||'';
-   const familyId='batch-'+fi;mother.dataset.family=familyId;
-   mother.rowSpan=Math.max(1,children.length);
-   children.forEach((child,ci)=>{
-    const row=appendOrphan({
-     name:child,
-     amount:p.sponsorshipAllocation?.[allocationIndex]??0,
-     services:p.servicesAllocation?.[allocationIndex]??0
-    },ci===0?mother:null,familyId);
-    allocationIndex++;
-   });
-   if(!children.length)appendOrphan({name:'',amount:0,services:0},mother,familyId);
+   const children=family.orphans||[],familyId=groupId+'-'+fi;
+   const count=Math.max(1,children.length);
+   if(children.length){
+    children.forEach(child=>{appendChild(familyId,{name:child,amount:p.sponsorshipAllocation?.[allocationIndex]??0,services:p.servicesAllocation?.[allocationIndex]??0},allocationIndex===0||children.indexOf(child)===0?{mother:family.mother,count}:null);allocationIndex++;});
+   }else appendChild(familyId,{name:'',amount:0,services:0},{mother:family.mother,count:1});
   });
-  if(!tbody.children.length)appendOrphan({name:'',amount:0,services:0},null,'batch-0');
-  const familyActions=node('div',{class:'d-flex justify-content-between align-items-center flex-wrap gap-2 my-2'});
-  const addFamilyButton=node('button',{type:'button',class:'btn btn-outline-success btn-sm','data-add-batch-family':'1'},'إضافة أم أخرى');
-  familyActions.append(addFamilyButton);
-  card.append(familyActions);
-  const tableWrap=node('div',{class:'entry-register-wrap'});tableWrap.append(table);card.append(tableWrap);
-  const totals=node('div',{class:'totals-bar mt-2'});
-  const totalS=node('div',{class:'totals-field'});
-  totalS.append(field('إجمالي الكفالة الوارد',p.expectedSponsorship,'number','expectedSponsorship'));
-  const totalV=node('div',{class:'totals-field'});
-  totalV.append(field('إجمالي الخدمات الوارد',p.expectedServices,'number','expectedServices'));
-  const actual=node('div',{class:'totals-actual'});
-  actual.innerHTML='<div class="small text-secondary">الموزع حالياً</div><div class="fw-bold">الكفالة: <span data-total-s>0</span> · الخدمات: <span data-total-v>0</span></div>';
-  const status=node('div',{class:'totals-status','data-total-status':'1'},'الإجماليات متطابقة أو لم يتم إدخال إجمالي مرجعي.');
-  totals.append(totalS,totalV,actual,status);
-  card.append(totals);
-  const warnings=[];
-  if(p.sponsorshipManual)warnings.push('تعذر توزيع إجمالي الكفالة بالتساوي؛ راجع مبالغ الأيتام يدوياً.');
-  if(p.servicesManual)warnings.push('تعذر توزيع إجمالي الخدمات بالتساوي؛ راجع مبالغ الخدمات يدوياً.');
-  if(/مشرف/u.test(record.raw||'')&&!p.fields.supervisor)warnings.push('اسم المشرف غير محسوم؛ لا تعتمد أي اختيار تلقائي.');
-  if(warnings.length)card.append(node('div',{class:'alert alert-warning py-2 small mt-2'},warnings.join(' ')));
-  cards.append(card);
-  updateCardTotals(card);
+  if(!groupRows.length)appendChild(groupId+'-0',{name:'',amount:0,services:0},{mother:'',count:1});
+  sponsorCells.forEach(cell=>cell.rowSpan=groupRows.length);
  });
- function updateCardTotals(card){
-  const sum=key=>[...card.querySelectorAll('[data-batch-child] [data-field="'+key+'"]')].reduce((n,e)=>n+(Number(e.value)||0),0);
-  const s=sum('amount'),v=sum('services');
-  card.querySelector('[data-total-s]').textContent=s.toLocaleString('en-US');
-  card.querySelector('[data-total-v]').textContent=v.toLocaleString('en-US');
-  const expectedS=card.querySelector('[data-field="expectedSponsorship"]')?.value??'';
-  const expectedV=card.querySelector('[data-field="expectedServices"]')?.value??'';
-  const errors=[];
-  if(expectedS!==''&&Number(expectedS)!==s)errors.push('إجمالي الكفالة الموزع لا يطابق الوارد');
-  if(expectedV!==''&&Number(expectedV)!==v)errors.push('إجمالي الخدمات الموزع لا يطابق الوارد');
-  const el=card.querySelector('[data-total-status]');
-  el.textContent=errors.join('، ')||'الإجماليات متطابقة أو لم يتم إدخال إجمالي مرجعي.';
-  el.classList.toggle('is-bad',errors.length>0);
- }
- cards.oninput=e=>{const card=e.target.closest('[data-batch-card]');if(card)updateCardTotals(card);};
- cards.onclick=e=>{
-  const button=e.target.closest('button');if(!button)return;
-  const card=button.closest('[data-batch-card]');if(!card)return;
-  if(button.matches('[data-add-batch-family]')){
-   const id='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
-   const mother=motherTemplate.content.querySelector('td').cloneNode(true);mother.dataset.family=id;mother.rowSpan=1;
-   const row=orphanTemplate.content.querySelector('tr').cloneNode(true);row.dataset.family=id;row.dataset.batchChild='1';
-   row.querySelector('.orphan-name').dataset.field='orphan';row.querySelector('.orphan-amount').dataset.field='amount';row.querySelector('.orphan-services').dataset.field='services';
-   row.prepend(mother);card.querySelector('.entry-register tbody').append(row);
-   const first=card.querySelector('.orphan-row');first?.querySelectorAll('.sponsor-span-cell').forEach(cell=>cell.rowSpan=(Number(cell.rowSpan)||1)+1);
-  }
-  if(button.matches('.add-orphan')){
-   const mother=button.closest('.mother-span-cell'),id=mother?.dataset.family;
-   const rows=[...card.querySelectorAll('.orphan-row')].filter(r=>r.dataset.family===id);
-   if(!rows.length)return;
-   const clone=orphanTemplate.content.querySelector('tr').cloneNode(true);clone.dataset.batchChild='1';clone.dataset.family=id;
-   clone.querySelector('.orphan-name').dataset.field='orphan';clone.querySelector('.orphan-amount').dataset.field='amount';clone.querySelector('.orphan-services').dataset.field='services';
-   rows[rows.length-1].after(clone);mother.rowSpan++;
-   card.querySelector('.orphan-row .sponsor-span-cell')?.setAttribute('rowspan',String(card.querySelectorAll('.orphan-row').length));
-  }
-  if(button.matches('.remove-orphan')){
-   const row=button.closest('.orphan-row'),mother=card.querySelector('.mother-span-cell[data-family="'+row.dataset.family+'"]');
-   const same=[...card.querySelectorAll('.orphan-row')].filter(r=>r.dataset.family===row.dataset.family);
-   if(same.length>1){row.remove();if(mother)mother.rowSpan=Math.max(1,mother.rowSpan-1);card.querySelector('.orphan-row .sponsor-span-cell')?.setAttribute('rowspan',String(card.querySelectorAll('.orphan-row').length));}
-  }
-  if(button.matches('.remove-family')){
-   const mother=button.closest('.mother-span-cell'),id=mother?.dataset.family;
-   if(!id)return;
-   card.querySelectorAll('.orphan-row[data-family="'+id+'"]').forEach(r=>r.remove());mother.remove();
-   const remaining=card.querySelectorAll('.orphan-row').length;
-   card.querySelectorAll('.orphan-row:first-child .sponsor-span-cell').forEach(cell=>cell.rowSpan=Math.max(1,remaining));
-  }
-  updateCardTotals(card);
- };
  showBatchForm(true);
+ updateBatchTotals();
+}
+function updateBatchTotals(){
+ document.querySelectorAll('[data-sponsor-totals]').forEach(box=>{
+  const id=box.dataset.sponsorTotals,rows=[...document.querySelectorAll('.orphan-row[data-sponsor-group="'+id+'"]')];
+  const sum=sel=>rows.reduce((n,r)=>n+(Number(r.querySelector(sel)?.value)||0),0);
+  const s=sum('.orphan-amount'),v=sum('.orphan-services');
+  const expectedS=box.querySelector('[data-field="expectedSponsorship"]')?.value??'',expectedV=box.querySelector('[data-field="expectedServices"]')?.value??'';
+  const errors=[];if(expectedS!==''&&Number(expectedS)!==s)errors.push('الكفالة الموزعة لا تطابق الوارد');if(expectedV!==''&&Number(expectedV)!==v)errors.push('الخدمات الموزعة لا تطابق الوارد');
+  const status=box.querySelector('[data-sponsor-check]');if(status){status.textContent=errors.join('، ')||('الموزع: كفالة '+s.toLocaleString('en-US')+' · خدمات '+v.toLocaleString('en-US'));status.classList.toggle('text-danger',errors.length>0);}
+ });
+ let totalS=0,totalV=0;document.querySelectorAll('#families .orphan-row').forEach(r=>{totalS+=Number(r.querySelector('.orphan-amount')?.value)||0;totalV+=Number(r.querySelector('.orphan-services')?.value)||0;});
+ $('#entryTotalSponsorship').textContent=totalS.toLocaleString('en-US');$('#entryTotalServices').textContent=totalV.toLocaleString('en-US');
 }
 function collectBatch(){
- const records=[];
- document.querySelectorAll('[data-batch-card]').forEach(card=>{
-  const get=k=>card.querySelector('[data-field="'+k+'"]')?.value?.trim()||'';
+ const result=[];
+ const groups=[...new Set([...document.querySelectorAll('#families .orphan-row')].map(r=>r.dataset.sponsorGroup))];
+ groups.forEach(id=>{
+  const rows=[...document.querySelectorAll('#families .orphan-row[data-sponsor-group="'+id+'"]')],first=rows[0];
+  const sponsorCell=first?.querySelector('.sponsor-span-cell:nth-child(2)')||first?.querySelector('.sponsor-span-cell');
+  const read=(key)=>first?.querySelector('[data-field="'+key+'"]')?.value?.trim()||'';
+  const totalBox=document.querySelector('[data-sponsor-totals="'+id+'"]');
   const families=[];
-  const table=card.querySelector('.entry-register');
-  table.querySelectorAll('.mother-span-cell').forEach(mother=>{
-   const motherName=mother.querySelector('.mother-name')?.value.trim()||'';
-   const id=mother.dataset.family;
-   const rows=[...table.querySelectorAll('.orphan-row')].filter(row=>row.dataset.family===id);
-   const orphans=rows.map(row=>({
-    name:row.querySelector('.orphan-name')?.value.trim()||'',
-    amount:row.querySelector('.orphan-amount')?.value??'',
-    services:row.querySelector('.orphan-services')?.value||'0',
-    donations:[...row.querySelectorAll('.donation-row')].map(d=>({type:d.querySelector('.donation-type')?.value.trim()||'',amount:d.querySelector('.donation-amount')?.value||''}))
-   }));
-   families.push({mother_name:motherName,orphans});
+  rows.forEach(row=>{
+   const mother=row.querySelector('.mother-span-cell');
+   if(mother){const familyId=mother.dataset.family,related=rows.filter(r=>r.dataset.family===familyId);families.push({mother_name:mother.querySelector('.mother-name')?.value.trim()||'',orphans:related.map(r=>({name:r.querySelector('.orphan-name')?.value.trim()||'',amount:r.querySelector('.orphan-amount')?.value??'',services:r.querySelector('.orphan-services')?.value||'0',donations:[...r.querySelectorAll('.donation-row')].map(d=>({type:d.querySelector('.donation-type')?.value.trim()||'',amount:d.querySelector('.donation-amount')?.value||''}))}))});}
   });
-  records.push({sponsor_name:get('sponsor'),file_number:get('file'),sponsor_type:get('type'),entry_date:get('date'),entered_by:get('entered'),supervisor_name:get('supervisor'),notes:get('notes'),expected_sponsorship_total:get('expectedSponsorship'),expected_services_total:get('expectedServices'),families});
+  result.push({sponsor_name:read('sponsor'),file_number:read('file'),sponsor_type:read('type'),entry_date:read('date'),entered_by:read('entered'),supervisor_name:read('supervisor'),notes:read('notes'),expected_sponsorship_total:totalBox?.querySelector('[data-field="expectedSponsorship"]')?.value||'',expected_services_total:totalBox?.querySelector('[data-field="expectedServices"]')?.value||'',families});
  });
- return records;
+ return result;
 }
-
 const panel=$('[data-whatsapp-import][data-profile="entry"]');
 if(!panel)return;
 const input=$('#whatsappMessage',panel),analyze=$('#whatsappAnalyze',panel),apply=$('#whatsappApply',panel),status=$('#whatsappStatus',panel),details=$('#whatsappDetails',panel);
@@ -382,6 +295,39 @@ apply.addEventListener('click',()=>{
   status.textContent='فشل تحميل السجلات: '+(error&&error.message?error.message:'خطأ JavaScript غير معروف')+'. لم يتم تغيير بيانات النموذج.';
  }
 });
+const registerBody=$('#families');
+if(registerBody){
+ registerBody.addEventListener('input',()=>{if($('#entryForm')?.dataset.batchMode==='1')updateBatchTotals();});
+ registerBody.addEventListener('click',e=>{
+  if($('#entryForm')?.dataset.batchMode!=='1')return;
+  const button=e.target.closest('button');if(!button)return;
+  const row=button.closest('.orphan-row');if(!row)return;
+  const group=row.dataset.sponsorGroup;
+  const rowsForFamily=()=>[...registerBody.querySelectorAll('.orphan-row[data-family="'+row.dataset.family+'"]')];
+  const groupRows=()=>[...registerBody.querySelectorAll('.orphan-row[data-sponsor-group="'+group+'"]')];
+  if(button.matches('[data-add-batch-family]')){
+   const id=group+'-new-'+Date.now(),mother=makeBatchMother(id),next=makeBatchOrphan(id,group);
+   groupRows().at(-1).after(next);next.prepend(mother);refreshBatchRowspans(group);
+  }else if(button.matches('.add-orphan')){
+   const related=rowsForFamily();const next=makeBatchOrphan(row.dataset.family,group);related.at(-1).after(next);const mother=related[0].querySelector('.mother-span-cell');if(mother)mother.rowSpan=related.length+1;refreshBatchRowspans(group);
+  }else if(button.matches('.remove-orphan')){
+   const related=rowsForFamily();if(related.length>1){row.remove();const mother=related[0].querySelector('.mother-span-cell');if(mother)mother.rowSpan=related.length-1;refreshBatchRowspans(group);}
+  }else if(button.matches('.remove-family')){
+   const related=rowsForFamily();if(groupRows().length>related.length){related.forEach(r=>r.remove());refreshBatchRowspans(group);}
+  }else if(button.matches('.add-donation')){
+   row.querySelector('.donations').append($('#donationTemplate').content.cloneNode(true));
+  }else if(button.matches('.remove-donation'))button.closest('.donation-row').remove();
+  updateBatchTotals();
+ });
+}
+function makeBatchMother(id){const cell=$('#motherCellTemplate').content.querySelector('td').cloneNode(true);cell.dataset.family=id;cell.querySelector('.mother-name').value='';return cell;}
+function makeBatchOrphan(family,group){const row=$('#orphanRowTemplate').content.querySelector('tr').cloneNode(true);row.dataset.family=family;row.dataset.sponsorGroup=group;row.dataset.batchChild='1';return row;}
+function refreshBatchRowspans(group){
+ const rows=[...$('#families').querySelectorAll('.orphan-row[data-sponsor-group="'+group+'"]')],first=rows[0];if(!first)return;
+ first.querySelectorAll('.sponsor-span-cell').forEach(c=>c.rowSpan=rows.length);
+ const families=[...new Set(rows.map(r=>r.dataset.family))];
+ families.forEach(id=>{const related=rows.filter(r=>r.dataset.family===id),mother=related[0].querySelector('.mother-span-cell');if(mother)mother.rowSpan=related.length;});
+}
 const targetForm=$('#entryForm');
 if(targetForm)targetForm.addEventListener('submit',()=>{
  if(pendingIndex!==null&&records.length){try{sessionStorage.setItem(storageKey,JSON.stringify({records,raw:input.value}));sessionStorage.setItem(pendingKey,String(pendingIndex));}catch(error){status.textContent='تعذر الاحتفاظ ببقية السجلات في الجلسة؛ يمكنك إعادة لصق الرسالة بعد الحفظ.';}}
