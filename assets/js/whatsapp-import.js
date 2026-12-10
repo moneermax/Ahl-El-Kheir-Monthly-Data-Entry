@@ -152,7 +152,7 @@ function renderBatch(records){
   const p=Parser.buildEntryFormPayload(record),fields=p.fields||{},families=p.families||[];
   const groupId=String(si),groupRows=[];
   const sponsorSource=make(sponsorTemplate,'tr');
-  const sponsorCells=[...sponsorSource.children].map(c=>{const x=c.cloneNode(true);cleanIds(x);return x;});
+  const sponsorCells=[...sponsorSource.children].map(c=>c.cloneNode(true));
   if(sponsorCells.length!==6)throw new Error('قالب بيانات الكفيل لا يحتوي على ست خلايا متوقعة.');
   const assign=(cell,selector,key,value)=>{
    const el=cell.querySelector(selector);if(!el)return;
@@ -171,6 +171,7 @@ function renderBatch(records){
   assign(sponsorCells[4],'[name="entered_by"]','entered',fields.entered);
   assign(sponsorCells[4],'[name="supervisor_name"]','supervisor',fields.supervisor);
   assign(sponsorCells[5],'#entryNotes','notes',fields.notes);
+  sponsorCells.forEach(cleanIds);
   const noteCell=sponsorCells[5];
   const totals=node('div',{class:'small mt-2 border-top pt-2','data-sponsor-totals':groupId});
   totals.append(field('إجمالي الكفالة الوارد',p.expectedSponsorship,'number','expectedSponsorship'));
