@@ -40,6 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 $result = mde_save_entry_record($pdo, $record);
             } catch (Throwable $recordError) {
+                if ($recordError instanceof PDOException) {
+                    throw $recordError;
+                }
                 throw new InvalidArgumentException('الكفيل رقم ' . ($index + 1) . ': ' . $recordError->getMessage(), 0, $recordError);
             }
             $inserted += $result['inserted'];
