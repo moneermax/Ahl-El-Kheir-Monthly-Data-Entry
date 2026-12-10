@@ -145,6 +145,8 @@ function renderBatch(records){
   card.append(heading);
   const table=$('#entryRegister').cloneNode(true);
   table.removeAttribute('id');
+  const oldModeBadge=[...table.querySelectorAll('.badge')].find(el=>el.textContent.includes('كفيل واحد لكل عملية إدخال'));
+  if(oldModeBadge)oldModeBadge.textContent='سجل مستقل ضمن دفعة الإدخال';
   table.querySelector('tbody').replaceChildren();
   table.querySelector('tfoot')?.remove();
   const tbody=table.querySelector('tbody');
