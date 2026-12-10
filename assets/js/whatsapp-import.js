@@ -204,7 +204,11 @@ function renderBatch(records){
    if(!children.length)appendOrphan({name:'',amount:0,services:0},mother,familyId);
   });
   if(!tbody.children.length)appendOrphan({name:'',amount:0,services:0},null,'batch-0');
-  card.append(table);
+  const familyActions=node('div',{class:'d-flex justify-content-between align-items-center flex-wrap gap-2 my-2'});
+  const addFamilyButton=node('button',{type:'button',class:'btn btn-outline-success btn-sm','data-add-batch-family':'1'},'إضافة أم أخرى');
+  familyActions.append(addFamilyButton);
+  card.append(familyActions);
+  const tableWrap=node('div',{class:'entry-register-wrap'});tableWrap.append(table);card.append(tableWrap);
   const totals=node('div',{class:'totals-bar mt-2'});
   const totalS=node('div',{class:'totals-field'});
   totalS.append(field('إجمالي الكفالة الوارد',p.expectedSponsorship,'number','expectedSponsorship'));
@@ -241,6 +245,13 @@ function renderBatch(records){
  cards.addEventListener('click',e=>{
   const button=e.target.closest('button');if(!button)return;
   const card=button.closest('[data-batch-card]');if(!card)return;
+  if(button.matches('[data-add-batch-family]')){
+   const id='batch-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+   const mother=motherTemplate.content.querySelector('td').cloneNode(true);mother.dataset.family=id;mother.rowSpan=1;
+   const row=orphanTemplate.content.querySelector('tr').cloneNode(true);row.dataset.family=id;row.dataset.batchChild='1';
+   row.prepend(mother);tbodyFor(card).append(row);
+   const first=card.querySelector('.orphan-row');first?.querySelectorAll('.sponsor-span-cell').forEach(cell=>cell.rowSpan=(Number(cell.rowSpan)||1)+1);
+  }
   if(button.matches('.add-orphan')){
    const mother=button.closest('.mother-span-cell'),id=mother?.dataset.family;
    const rows=[...card.querySelectorAll('.orphan-row')].filter(r=>r.dataset.family===id);
