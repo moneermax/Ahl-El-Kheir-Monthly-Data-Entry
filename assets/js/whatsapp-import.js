@@ -164,9 +164,10 @@ function renderBatch(records){
   setField(sponsorCells[4],'[name="supervisor_name"]','supervisor',p.fields.supervisor);
   setField(sponsorCells[5],'#entryNotes','notes',p.fields.notes);
   sponsorCells.forEach(c=>c.rowSpan=rowCount);
-  const appendOrphan=(rowData,familyCell=null)=>{
+  const appendOrphan=(rowData,familyCell=null,familyId='batch-0')=>{
    const row=orphanTemplate.content.querySelector('tr').cloneNode(true);
    row.dataset.batchChild='1';
+   row.dataset.family=familyId;
    const name=row.querySelector('.orphan-name');name.dataset.field='orphan';name.value=rowData?.name||'';
    const amount=row.querySelector('.orphan-amount');amount.dataset.field='amount';amount.value=String(rowData?.amount??0);
    const services=row.querySelector('.orphan-services');services.dataset.field='services';services.value=String(rowData?.services??0);
@@ -190,18 +191,19 @@ function renderBatch(records){
    const mother=motherTemplate.content.querySelector('td').cloneNode(true);
    mother.querySelector('.mother-name').dataset.mother='1';
    mother.querySelector('.mother-name').value=family.mother||'';
+   const familyId='batch-'+fi;mother.dataset.family=familyId;
    mother.rowSpan=Math.max(1,children.length);
    children.forEach((child,ci)=>{
     const row=appendOrphan({
      name:child,
      amount:p.sponsorshipAllocation?.[allocationIndex]??0,
      services:p.servicesAllocation?.[allocationIndex]??0
-    },ci===0?mother:null);
+    },ci===0?mother:null,familyId);
     allocationIndex++;
    });
-   if(!children.length)appendOrphan({name:'',amount:0,services:0},mother);
+   if(!children.length)appendOrphan({name:'',amount:0,services:0},mother,familyId);
   });
-  if(!tbody.children.length)appendOrphan({name:'',amount:0,services:0});
+  if(!tbody.children.length)appendOrphan({name:'',amount:0,services:0},null,'batch-0');
   card.append(table);
   const totals=node('div',{class:'totals-bar mt-2'});
   const totalS=node('div',{class:'totals-field'});
