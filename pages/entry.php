@@ -79,16 +79,9 @@ $lastSavedSponsorName = $pdo->query(
 </div>
 <?php if ($error): ?><div class="alert alert-danger"><?= mde_h($error) ?></div><?php endif; ?>
 <?php $whatsappImportProfile = 'entry'; require __DIR__ . '/../includes/whatsapp_import.php'; ?>
-<section class="card p-3 mb-3" id="whatsappBatchEditor" hidden>
- <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-  <div><h2 class="h5 mb-1">مراجعة دفعة الكفلاء</h2><div class="small text-muted">كل كفيل مستقل؛ لا تُحفظ الدفعة إلا بعد نجاح جميع السجلات.</div></div>
-  <button type="button" class="btn btn-outline-secondary btn-sm" id="whatsappBatchCancel">العودة للإدخال الفردي</button>
- </div>
- <div id="whatsappBatchCards" class="d-grid gap-3"></div>
- <div class="mt-3">
-  <button type="submit" class="btn btn-success px-4" id="whatsappBatchSave">حفظ جميع الكفلاء معاً</button>
-  <div class="small text-muted mt-2">سيتم التراجع عن جميع السجلات إذا فشل حفظ أي كفيل.</div>
- </div>
+<section class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2" id="whatsappBatchEditor" hidden>
+ <div class="small text-muted">وضع الدفعة: راجع كل كفيل في الجدول نفسه؛ الحفظ يتم لجميع الكفلاء معاً.</div>
+ <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary btn-sm" id="whatsappBatchCancel">العودة للإدخال الفردي</button><button type="submit" class="btn btn-success px-4" id="whatsappBatchSave">حفظ جميع الكفلاء معاً</button></div>
 </section>
 <form method="post" id="entryForm" class="card p-2 p-md-3">
 <input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
