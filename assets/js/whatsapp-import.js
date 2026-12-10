@@ -152,8 +152,9 @@ function renderBatch(records){
   const p=Parser.buildEntryFormPayload(record),fields=p.fields||{},families=p.families||[];
   const groupId=String(si),groupRows=[];
   const sponsorSource=make(sponsorTemplate,'tr');
-  const sponsorCells=[...sponsorSource.children].map(c=>c.cloneNode(true));
-  if(sponsorCells.length!==6)throw new Error('قالب بيانات الكفيل لا يحتوي على ست خلايا متوقعة.');
+  const sponsorCells=[...sponsorSource.querySelectorAll(':scope > td.sponsor-span-cell')].map(c=>c.cloneNode(true));
+  const sponsorField=(selector)=>sponsorSource.querySelector(selector);
+  if(!sponsorField('#sponsorName')||!sponsorField('#fileNumber')||!sponsorField('#sponsorType')||!sponsorField('#entryDate')||!sponsorField('#entryNotes'))throw new Error('تعذر تحديد حقول الكفيل الأساسية داخل قالب السجل.');
   const assign=(cell,selector,key,value)=>{
    const el=cell.querySelector(selector);if(!el)return;
    el.dataset.field=key;
