@@ -15,10 +15,7 @@ if (!in_array($whatsappImportProfile, ['entry', 'departure'], true)) {
         <?php if ($whatsappImportProfile === 'departure'): ?>
             <button type="button" class="btn btn-success" id="whatsappLoadDepartures" disabled>تحميل جميع السجلات للمراجعة</button>
         <?php else: ?>
-            <div id="whatsappSingleLoadControls" class="d-flex flex-wrap gap-2">
-                <select class="form-select flex-grow-1" style="max-width:360px" id="whatsappRecord" disabled aria-label="السجل المستخرج"><option value="">لا توجد سجلات بعد</option></select>
-                <button type="button" class="btn btn-success" id="whatsappApply" disabled>تحميل السجل في النموذج</button>
-            </div>
+            <button type="button" class="btn btn-success" id="whatsappApply" disabled>تحميل السجل في النموذج</button>
         <?php endif; ?>
     </div>
     <div class="small mt-2" id="whatsappDetails" aria-live="polite"></div>
