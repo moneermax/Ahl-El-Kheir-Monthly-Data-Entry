@@ -137,7 +137,12 @@ function showBatchForm(show){
   const wasBatch=form.dataset.batchMode==='1';
   editor.hidden=true;
   form.dataset.batchMode='0';
-  if(wasBatch)window.mdeResetSingleRegister?.();
+  if(wasBatch){
+   window.mdeResetSingleRegister?.();
+   const expectedS=$('#expectedSponsorship'),expectedV=$('#expectedServices');
+   if(expectedS){expectedS.value='';expectedS.dispatchEvent(new Event('input',{bubbles:true}));}
+   if(expectedV){expectedV.value='';expectedV.dispatchEvent(new Event('input',{bubbles:true}));}
+  }
   const payload=$('#whatsappBatchPayload');if(payload)payload.value='';
  }
 }
@@ -185,13 +190,15 @@ function renderBatch(records){
   assign(sponsorCells[5],'#entryNotes','notes',fields.notes);
   sponsorCells.forEach(cleanIds);
   const noteCell=sponsorCells[5];
-  const totals=node('div',{class:'small mt-2 border-top pt-2','data-sponsor-totals':groupId});
-  totals.append(field('إجمالي الكفالة الوارد',p.expectedSponsorship,'number','expectedSponsorship'));
-  totals.append(field('إجمالي الخدمات الوارد',p.expectedServices,'number','expectedServices'));
+  // Keep each sponsor's source totals as internal validation data; the visible
+  // expected-total inputs remain the single shared controls in the totals bar.
+  noteCell.dataset.sponsorTotals=groupId;
+  noteCell.dataset.expectedSponsorship=p.expectedSponsorship??'';
+  noteCell.dataset.expectedServices=p.expectedServices??'';
   const summary=node('div',{class:'small fw-semibold mt-1','data-sponsor-check':'1'},'راجع إجماليات هذا الكفيل.');
-  totals.append(summary);
+  noteCell.append(summary);
   const addFamily=node('button',{type:'button',class:'btn btn-outline-success btn-sm mt-2','data-add-batch-family':'1'},'إضافة أم');
-  totals.append(addFamily);noteCell.append(totals);
+  noteCell.append(addFamily);
   let allocationIndex=0;
   const appendChild=(familyId,child,firstOfFamily)=>{
    const row=make(orphanTemplate,'tr');cleanIds(row);
@@ -218,6 +225,13 @@ function renderBatch(records){
   sponsorCells.forEach(cell=>cell.rowSpan=groupRows.length);
  });
  showBatchForm(true);
+ const expectedS=records.map(record=>Parser.buildEntryFormPayload(record).expectedSponsorship);
+ const expectedV=records.map(record=>Parser.buildEntryFormPayload(record).expectedServices);
+ const totalExpected=(values)=>values.length&&values.every(value=>value!==''&&value!==null&&value!==undefined)
+  ?values.reduce((sum,value)=>sum+(Number(value)||0),0):'';
+ const sharedS=$('#expectedSponsorship'),sharedV=$('#expectedServices');
+ if(sharedS){sharedS.value=String(totalExpected(expectedS));sharedS.dispatchEvent(new Event('input',{bubbles:true}));}
+ if(sharedV){sharedV.value=String(totalExpected(expectedV));sharedV.dispatchEvent(new Event('input',{bubbles:true}));}
  updateBatchTotals();
  window.dispatchEvent(new Event('mde:batch-rendered'));
 }
@@ -226,7 +240,7 @@ function updateBatchTotals(){
   const id=box.dataset.sponsorTotals,rows=[...document.querySelectorAll('.orphan-row[data-sponsor-group="'+id+'"]')];
   const sum=sel=>rows.reduce((n,r)=>n+(Number(r.querySelector(sel)?.value)||0),0);
   const s=sum('.orphan-amount'),v=sum('.orphan-services');
-  const expectedS=box.querySelector('[data-field="expectedSponsorship"]')?.value??'',expectedV=box.querySelector('[data-field="expectedServices"]')?.value??'';
+  const expectedS=box.dataset.expectedSponsorship??'',expectedV=box.dataset.expectedServices??'';
   const errors=[];if(expectedS!==''&&Number(expectedS)!==s)errors.push('الكفالة الموزعة لا تطابق الوارد');if(expectedV!==''&&Number(expectedV)!==v)errors.push('الخدمات الموزعة لا تطابق الوارد');
   const status=box.querySelector('[data-sponsor-check]');if(status){status.textContent=errors.join('، ')||('الموزع: كفالة '+s.toLocaleString('en-US')+' · خدمات '+v.toLocaleString('en-US'));status.classList.toggle('text-danger',errors.length>0);}
  });
@@ -240,7 +254,7 @@ function collectBatch(){
   const rows=[...document.querySelectorAll('#families .orphan-row[data-sponsor-group="'+id+'"]')],first=rows[0];
   const sponsorCell=first?.querySelector('.sponsor-span-cell:nth-child(2)')||first?.querySelector('.sponsor-span-cell');
   const read=(key)=>first?.querySelector('[data-field="'+key+'"]')?.value?.trim()||'';
-  const totalBox=document.querySelector('[data-sponsor-totals="'+id+'"]');
+  const totalBox=first?.querySelector('[data-sponsor-totals="'+id+'"]');
   const families=[];
   rows.forEach(row=>{
    const mother=row.querySelector('.mother-span-cell');
