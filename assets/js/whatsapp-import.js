@@ -131,13 +131,16 @@ function field(labelText,value,kind='text',key='',required=false){
 function showBatchForm(show){
  const form=$('#entryForm'),editor=$('#whatsappBatchEditor');
  if(!form||!editor)return;
+ const sharedReturnDetails=$('#returnDetails');
  if(show){
   if(editor.parentElement!==form)form.insertBefore(editor,$('#entryRegister').closest('.entry-register-wrap'));
   editor.hidden=false;
+  if(sharedReturnDetails)sharedReturnDetails.hidden=true;
   form.dataset.batchMode='1';
  }else{
   const wasBatch=form.dataset.batchMode==='1';
   editor.hidden=true;
+  if(sharedReturnDetails)sharedReturnDetails.hidden=false;
   form.dataset.batchMode='0';
   if(wasBatch){
    window.mdeResetSingleRegister?.();
@@ -192,15 +195,12 @@ function renderBatch(records){
   assign(sponsorCells[5],'#entryNotes','notes',fields.notes);
   sponsorCells.forEach(cleanIds);
   const noteCell=sponsorCells[5];
-  const returnDateWrap=node('div',{class:'mb-1'});
-  returnDateWrap.append(node('label',{class:'small d-block mb-0'},'تاريخ الرجوع'));
-  const returnDateField=node('input',{type:'date',class:'form-control form-control-sm','data-field':'returnDate',value:fields.returnDate||'','aria-label':'تاريخ الرجوع لهذا الكفيل'});
-  returnDateWrap.append(returnDateField);
-  const mothersCountWrap=node('div',{class:'mb-1'});
-  mothersCountWrap.append(node('label',{class:'small d-block mb-0'},'عدد الأمهات عند الرجوع'));
-  const mothersCountField=node('input',{type:'number',min:'1',max:'65535',step:'1',class:'form-control form-control-sm','data-field':'mothersCount',value:fields.mothersCount||'','aria-label':'عدد الأمهات عند الرجوع لهذا الكفيل',placeholder:'—'});
-  mothersCountWrap.append(mothersCountField);
-  noteCell.append(returnDateWrap,mothersCountWrap);
+  const returnDetails=node('div',{class:'border rounded bg-light p-1 mt-2','data-return-details':'1'});
+  returnDetails.append(node('label',{class:'small d-block mb-0 fw-semibold'},'بيانات الرجوع لهذا الكفيل'));
+  const returnDateField=node('input',{type:'date',class:'form-control form-control-sm mb-1','data-field':'returnDate',value:fields.returnDate||'','aria-label':'تاريخ الرجوع لهذا الكفيل'});
+  const mothersCountField=node('input',{type:'number',min:'1',max:'65535',step:'1',class:'form-control form-control-sm','data-field':'mothersCount',value:fields.mothersCount||'','aria-label':'عدد الأمهات عند الرجوع لهذا الكفيل',placeholder:'عدد الأمهات'});
+  returnDetails.append(returnDateField,mothersCountField);
+  sponsorCells[1].append(returnDetails);
   // Keep each sponsor's source totals as internal validation data; the visible
   // expected-total inputs remain the single shared controls in the totals bar.
   noteCell.dataset.sponsorTotals=groupId;
@@ -389,7 +389,7 @@ if(batchForm)batchForm.addEventListener('submit',event=>{
  const payload=collectBatch(),problems=[];
  payload.forEach((r,i)=>{
   if(!r.sponsor_name)problems.push('اسم الكفيل '+(i+1));
-  if(!r.entry_date)problems.push('تاريخ الانضمام للكفيل '+(i+1));
+  if(!r.entry_date&&!r.return_date)problems.push('تاريخ الانضمام أو الرجوع للكفيل '+(i+1));
   const hasReturn=!!r.return_date||!!r.mothers_count;
   if(hasReturn&&(!/^\d{4}-\d{2}-\d{2}$/.test(r.return_date)||!Number.isSafeInteger(Number(r.mothers_count))||Number(r.mothers_count)<1))problems.push('تاريخ الرجوع وعدد الأمهات للكفيل '+(i+1));
   if(!r.families.length||r.families.some(f=>!f.mother_name||!f.orphans.length||f.orphans.some(o=>!o.name||o.amount===''||!Number.isSafeInteger(Number(o.amount))||Number(o.amount)<0||!Number.isSafeInteger(Number(o.services))||Number(o.services)<0)))problems.push('بيانات الأسرة أو المبالغ للكفيل '+(i+1));
