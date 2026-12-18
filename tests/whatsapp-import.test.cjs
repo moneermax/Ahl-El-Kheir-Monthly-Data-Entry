@@ -10,7 +10,7 @@ assert.ok(parser, 'parser API should be available for tests');
 const importHelpers = context.window.MDEWhatsAppImportHelpers;
 assert.ok(importHelpers, 'browser import helpers should be available for regression tests');
 assert.equal(importHelpers.normalizePersonnelName('هناء خلف الله'), 'هناء', 'confirmed full-name alias resolves to the canonical short dropdown name');
-const entryPageSource = fs.readFileSync('pages/entry.php', 'utf8');
+const entryPageSource = fs.readFileSync('pages/entry.php', 'utf8') + '\n' + fs.readFileSync('includes/save_entry_record.php', 'utf8');
 const departurePageSource = fs.readFileSync('pages/departures.php', 'utf8');
 const importSource = fs.readFileSync('assets/js/whatsapp-import.js', 'utf8');
 const entryRegisterSource = fs.readFileSync('assets/js/entry-register.js', 'utf8');
@@ -26,6 +26,14 @@ const departureReviewSource = fs.readFileSync('assets/js/departure-review.js', '
 const manageSource = fs.readFileSync('pages/manage.php', 'utf8');
 const schemaSource = fs.readFileSync('database/schema.sql', 'utf8');
 const departureMigrationSource = fs.readFileSync('database/migrations/014_separate_departure_workflow.sql', 'utf8');
+const returnMigrationSource = fs.readFileSync('database/migrations/015_returning_sponsors.sql', 'utf8');
+assert.ok(schemaSource.includes('original_joining_date DATE NULL') && schemaSource.includes('return_date DATE NULL') && schemaSource.includes('mothers_count SMALLINT UNSIGNED NULL'), 'fresh sponsor schema stores original joining date, return date and mothers count separately');
+assert.ok(returnMigrationSource.includes('ADD COLUMN original_joining_date') && returnMigrationSource.includes('ADD COLUMN return_date') && returnMigrationSource.includes('ADD COLUMN mothers_count'), 'migration 015 adds the return metadata columns');
+assert.ok(returnMigrationSource.includes('CREATE TABLE IF NOT EXISTS mde_sponsor_return_archives'), 'unmatched returns have a metadata-only archive table');
+assert.ok(entryPageSource.includes('$isReturn = $returnDate !==') && entryPageSource.includes('INSERT INTO mde_sponsor_return_archives'), 'return registration is distinct from ordinary sponsor matching and archives unmatched departures');
+assert.ok(entryPageSource.includes('MIN(rel.start_date)') === false && entryPageSource.includes('MIN(rel.start_date)') === false, 'historical joining date lookup must not rely on an ambiguous aggregate');
+assert.ok(reportPageSource.includes('sp.original_joining_date, sp.return_date, sp.mothers_count') && exportSource.includes('sp.original_joining_date, sp.return_date, sp.mothers_count'), 'on-screen and downloadable reports include the return metadata');
+
 assert.ok(departurePageSource.includes('INSERT INTO mde_sponsor_departures'), 'departure form writes to its own departure table');
 assert.doesNotMatch(departurePageSource, /mde_sponsors|mde_sponsorships|sponsor_id|sponsor_mode/, 'departure save must not read or mutate sponsor-registration tables or IDs');
 assert.ok(departurePageSource.includes('sponsor_name_snapshot') && departurePageSource.includes('file_number_snapshot'), 'departure records store their own name and file snapshots');
