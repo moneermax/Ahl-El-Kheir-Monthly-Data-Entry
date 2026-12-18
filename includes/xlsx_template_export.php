@@ -184,6 +184,45 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             }
         };
 
+        $extendColumns = static function (?DOMElement $row, string $rowNumber) use ($dom, $ns): void {
+            if (!$row) return;
+            foreach (['M', 'N'] as $column) {
+                $exists = false;
+                foreach ($row->childNodes as $cell) {
+                    if ($cell instanceof DOMElement && $cell->localName === 'c' && preg_match('/^([A-Z]+)/', $cell->getAttribute('r'), $match) && $match[1] === $column) {
+                        $exists = true;
+                        break;
+                    }
+                }
+                if ($exists) continue;
+                $sourceCell = null;
+                foreach ($row->childNodes as $cell) {
+                    if ($cell instanceof DOMElement && $cell->localName === 'c' && preg_match('/^([A-Z]+)/', $cell->getAttribute('r'), $match) && $match[1] === 'L') {
+                        $sourceCell = $cell;
+                        break;
+                    }
+                }
+                $newCell = $sourceCell ? $sourceCell->cloneNode(true) : $dom->createElementNS($ns, 'c');
+                $newCell->setAttribute('r', $column . $rowNumber);
+                while ($newCell->firstChild) $newCell->removeChild($newCell->firstChild);
+                $row->appendChild($newCell);
+            }
+        };
+        $extendColumns($prototype, '5');
+        if ($totalPrototype instanceof DOMElement) $extendColumns($totalPrototype, (string) $totalTemplateRow);
+        foreach ($headers as $headerRow) {
+            if (!($headerRow instanceof DOMElement) || (int)$headerRow->getAttribute('r') !== 4) continue;
+            $extendColumns($headerRow, '4');
+            foreach (['M'=>'تاريخ الرجوع','N'=>'عدد الأمهات'] as $column=>$label) {
+                foreach ($headerRow->childNodes as $cell) {
+                    if ($cell instanceof DOMElement && $cell->localName === 'c' && $cell->getAttribute('r') === $column . '4') {
+                        $writeCell($cell, $label, 'text');
+                        break;
+                    }
+                }
+            }
+        }
+
         // Resolve widths before row-height estimation; the former placement below
         // meant wrapped rows always used the fallback width instead of template widths.
         $effectiveColumnWidths = $columnWidths;
@@ -321,7 +360,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             if (isset($sponsor['sponsor_id'])) $uniqueSponsorIds[(string) $sponsor['sponsor_id']] = true;
             $first=$excelRow;
             $last=$first+$count-1;
-            foreach (['A','B','C','L'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
+            foreach (['A','B','C','L','M','N'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
             // Notes are sponsor-level in the monthly report: retain one visible value
             // and merge its cell across every orphan row belonging to this sponsor.
             $sponsorNotes = [];
@@ -384,6 +423,8 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                     $row['entered_by'] ?? '',
                     $row['supervisor_name'] ?? '',
                     $i===0 ? $sponsorNote : null,
+                    $i===0 ? $excelDate(is_string($sponsor['return_date'] ?? null)?$sponsor['return_date']:null) : null,
+                    $i===0 && ($sponsor['mothers_count'] ?? null) !== null ? (int)$sponsor['mothers_count'] : null,
                 ];
             }
             // Operator and supervisor remain independent row-level fields.
@@ -394,7 +435,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $excelRow+=$count;
         }
 
-        $total1=[0=>'الإجمالي',5=>$sumSponsorship1,6=>$sumServices1,8=>$sumDonations1,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41,'J'=>41,'K'=>41,'L'=>41]];
+        $total1=[0=>'الإجمالي',5=>$sumSponsorship1,6=>$sumServices1,8=>$sumDonations1,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41,'J'=>41,'K'=>41,'L'=>41,'M'=>41,'N'=>41]];
         $merges1[]='A'.$excelRow.':E'.$excelRow;
 
         $rows2=[];
@@ -419,7 +460,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
-        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L'],[],['C']);
+        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',14,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L','M'],[],['C','M'],['N']);
         $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],[],['D'],['B']);
 
         $dashboardStats = [
@@ -766,7 +807,69 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         foreach ($workbookDom->getElementsByTagNameNS($mainNs,'definedName') as $definedName) {
             if (!($definedName instanceof DOMElement) || $definedName->getAttribute('name') !== '_xlnm.Print_Area') continue;
             if ($definedName->getAttribute('localSheetId') === '0') {
-                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$L$' . (5 + count($rows1));
+                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$N;
+            } elseif ($definedName->getAttribute('localSheetId') === '1') {
+                $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
+            }
+        }
+        $hasDeparturePrintArea = false;
+        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
+            if ($definedName instanceof DOMElement
+                && $definedName->getAttribute('name') === '_xlnm.Print_Area'
+                && $definedName->getAttribute('localSheetId') === '1') {
+                $hasDeparturePrintArea = true;
+                break;
+            }
+        }
+        if (!$hasDeparturePrintArea) {
+            $definedNames = $workbookDom->getElementsByTagNameNS($mainNs, 'definedNames')->item(0);
+            if (!$definedNames) {
+                $definedNames = $workbookDom->createElementNS($mainNs, 'definedNames');
+                $calcPr = $workbookDom->getElementsByTagNameNS($mainNs, 'calcPr')->item(0);
+                if ($calcPr) $workbookDom->documentElement->insertBefore($definedNames, $calcPr);
+                else $workbookDom->documentElement->appendChild($definedNames);
+            }
+            $departurePrintArea = $workbookDom->createElementNS($mainNs, 'definedName');
+            $departurePrintArea->setAttribute('name', '_xlnm.Print_Area');
+            $departurePrintArea->setAttribute('localSheetId', '1');
+            $departurePrintArea->appendChild($workbookDom->createTextNode("'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2))));
+            $definedNames->appendChild($departurePrintArea);
+        }
+        // Inserting the dashboard at position zero shifts both register sheet indexes by one.
+        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
+            if ($definedName instanceof DOMElement && $definedName->hasAttribute('localSheetId')) {
+                $definedName->setAttribute('localSheetId', (string) ((int) $definedName->getAttribute('localSheetId') + 1));
+            }
+        }
+        if ($workbookDom->save($workbookPath)===false) throw new RuntimeException('تعذر حفظ إعدادات طباعة Excel.');
+
+        $output=new ZipArchive();
+        if ($output->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('تعذر إنشاء ملف Excel النهائي.');
+        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS));
+        foreach ($iterator as $file) {
+            if ($file->isFile()) {
+                $relative=substr($file->getPathname(),strlen($workDir)+1);
+                if (!$output->addFile($file->getPathname(),str_replace(DIRECTORY_SEPARATOR,'/',$relative))) throw new RuntimeException('تعذر إضافة مكون إلى ملف Excel.');
+            }
+        }
+        if (!$output->close()) throw new RuntimeException('تعذر إغلاق ملف Excel النهائي.');
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="monthly-'.$reportType.'-'.$monthInput.'.xlsx"');
+        header('Content-Length: '.filesize($tmp));
+        readfile($tmp);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        error_log('Monthly Data Entry XLSX export: '.$e->getMessage());
+        echo 'تعذر إنشاء ملف Excel. راجع سجل أخطاء PHP.';
+    } finally {
+        @unlink($tmp);
+        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($workDir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($iterator as $item) $item->isDir()?@rmdir($item->getPathname()):@unlink($item->getPathname());
+        @rmdir($workDir);
+    }
+    exit;
+}
+ . (5 + count($rows1));
             } elseif ($definedName->getAttribute('localSheetId') === '1') {
                 $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
             }
