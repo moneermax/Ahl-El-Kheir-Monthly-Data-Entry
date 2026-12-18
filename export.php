@@ -227,8 +227,8 @@ foreach ($newFlatRows as $row) {
     foreach ($row as $value) $html .= '<td>' . $escape(is_int($value) ? $amountText($value) : $value) . '</td>';
     $html .= '</tr>';
 }
-$newTotalSponsorship = array_sum(array_column($newFlatRows, 5));
-$newTotalServices = array_sum(array_column($newFlatRows, 6));
+$newTotalSponsorship = array_sum(array_column($newFlatRows, 7));
+$newTotalServices = array_sum(array_column($newFlatRows, 8));
 $html .= '<tr style="font-weight:bold;background-color:#e2f0e6"><td colspan="7">الإجمالي</td><td>' . $amountText($newTotalSponsorship) . '</td><td>' . $amountText($newTotalServices) . '</td><td colspan="5"></td></tr></table>';
 }
 if ($reportType !== 'new') {
