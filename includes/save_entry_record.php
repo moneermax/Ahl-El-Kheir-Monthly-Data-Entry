@@ -140,6 +140,7 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
                 $archive->execute([$sponsorName, $fileNumber !== '' ? $fileNumber : null, $returnDate, (int) $mothersCountRaw]);
             }
         }
+        $mothersCount = $isReturn ? (int) $mothersCountRaw : count($families);
         $month = mde_month_start($entryDate);
 // The sponsor name stays editable. Resolve an existing master record by
         // exact name; when that name is shared, require a file number that selects
@@ -205,14 +206,16 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
                     $updates[] = 'file_number = ?';
                     $updateValues[] = $fileNumber;
                 }
+                $updates[] = 'mothers_count = ?';
+                $updateValues[] = $mothersCount;
                 if ($updates) {
                     $updateValues[] = $sponsorId;
                     $pdo->prepare('UPDATE mde_sponsors SET ' . implode(', ', $updates) . ' WHERE id = ?')
                         ->execute($updateValues);
                 }
             } else {
-                $stmt = $pdo->prepare('INSERT INTO mde_sponsors (sponsor_name, sponsor_type, file_number) VALUES (?, ?, ?)');
-                $stmt->execute([$sponsorName, $sponsorType, $fileNumber ?: null]);
+                $stmt = $pdo->prepare('INSERT INTO mde_sponsors (sponsor_name, sponsor_type, file_number, mothers_count) VALUES (?, ?, ?, ?)');
+                $stmt->execute([$sponsorName, $sponsorType, $fileNumber ?: null, $mothersCount]);
                 $sponsorId = (int) $pdo->lastInsertId();
             }
     
