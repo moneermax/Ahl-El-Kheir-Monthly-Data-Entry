@@ -1262,6 +1262,7 @@ const returningSponsorMessage = `الكفيل : مهند عبدالله احمد
 عن طريق مها
 مشرفه ح مها`;
 const returningSponsor = parser.entry(returningSponsorMessage, 0);
+assert.equal(returningSponsor.isReturn, true, 'return messages must be explicitly marked for the save workflow');
 assert.equal(returningSponsor.returnDate, '2026-12-18', 'return date must be parsed separately from the original joining date');
 assert.equal(returningSponsor.mothersCount, '1', 'returning sponsor mothers count must be parsed explicitly');
 assert.equal(returningSponsor.date, '2026-12-18', 'return date supplies the monthly entry date when no joining date is provided');
@@ -1269,7 +1270,12 @@ const returningPayload = parser.buildEntryFormPayload(returningSponsor);
 assert.equal(returningPayload.fields.returnDate, '2026-12-18', 'return date must survive payload construction');
 assert.equal(returningPayload.fields.mothersCount, '1', 'mothers count must survive payload construction');
 const ordinarySponsor = parser.entry('الكفيل: ناصر كباشي احمد\nالأم: عائشة محمد\nاليتيم: سارة محمد\nتاريخ الانضمام: 03/11/2026', 0);
+assert.equal(ordinarySponsor.isReturn, false, 'ordinary sponsor imports must not be marked as returns');
 assert.equal(ordinarySponsor.returnDate, '', 'ordinary sponsor imports must not be marked as returns');
 assert.equal(ordinarySponsor.mothersCount, '', 'ordinary sponsor imports must not acquire an inferred mothers count');
+const incompleteReturn = parser.entry('الكفيل: مهند عبدالله احمد\nالأم: هنده مصطفي محمد\nاليتيم: عوض محمد\nتاريخ الرجوع: 18/12\nعدد الأمهات: 1', 0);
+assert.equal(incompleteReturn.isReturn, true, 'an incomplete return must remain classified as a return');
+assert.equal(incompleteReturn.returnDate, '', 'a return date without an explicit year must not be inferred');
+
 
 console.log('WhatsApp parser tests passed.');
