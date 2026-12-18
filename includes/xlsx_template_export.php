@@ -210,6 +210,17 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         };
         $extendColumns($prototype, '5');
         if ($totalPrototype instanceof DOMElement) $extendColumns($totalPrototype, (string) $totalTemplateRow);
+        foreach ([$prototype, $totalPrototype] as $extendedRow) {
+            if (!($extendedRow instanceof DOMElement)) continue;
+            foreach ($extendedRow->childNodes as $cell) {
+                if (!($cell instanceof DOMElement) || $cell->localName !== 'c') continue;
+                if ($cell->getAttribute('r') === 'M5' || preg_match('/^M\\d+$/', $cell->getAttribute('r'))) {
+                    if (isset($dateStyleByColumn['C'])) $cell->setAttribute('s', (string)$dateStyleByColumn['C']);
+                } elseif (preg_match('/^N\\d+$/', $cell->getAttribute('r'))) {
+                    if (isset($numericStyleByColumn['F'])) $cell->setAttribute('s', (string)$numericStyleByColumn['F']);
+                }
+            }
+        }
         foreach ($headers as $headerRow) {
             if (!($headerRow instanceof DOMElement) || (int)$headerRow->getAttribute('r') !== 4) continue;
             $extendColumns($headerRow, '4');
