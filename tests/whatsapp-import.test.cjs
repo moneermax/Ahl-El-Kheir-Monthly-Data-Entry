@@ -1243,4 +1243,25 @@ assert.deepEqual(Array.from(compactTreeCancellation, record => record.reason), [
 assert.ok(compactTreeCancellation.every(record => record.notes.includes('داخله قروب')), 'group status is retained as a note for both records');
 assert.ok(compactTreeCancellation.every(record => record.entered === '' && record.supervisor === ''), 'unprovided operator and supervisor fields remain empty');
 
+const returningSponsorMessage = `الكفيل : مهند عبدالله احمد
+الأم : هنده مصطفي محمد
+اليتيم : عوض محمد
+المبلغ : 10000
+خدمات: 2000
+تاريخ الرجوع : 18/12/2026
+عدد الأمهات : 1
+ملف : 2025
+عن طريق مها
+مشرفه ح مها`;
+const returningSponsor = parser.entry(returningSponsorMessage, 0);
+assert.equal(returningSponsor.returnDate, '2026-12-18', 'return date must be parsed separately from the original joining date');
+assert.equal(returningSponsor.mothersCount, '1', 'returning sponsor mothers count must be parsed explicitly');
+assert.equal(returningSponsor.date, '2026-12-18', 'return date supplies the monthly entry date when no joining date is provided');
+const returningPayload = parser.buildEntryFormPayload(returningSponsor);
+assert.equal(returningPayload.fields.returnDate, '2026-12-18', 'return date must survive payload construction');
+assert.equal(returningPayload.fields.mothersCount, '1', 'mothers count must survive payload construction');
+const ordinarySponsor = parser.entry('الكفيل: ناصر كباشي احمد\nالأم: عائشة محمد\nاليتيم: سارة محمد\nتاريخ الانضمام: 03/11/2026', 0);
+assert.equal(ordinarySponsor.returnDate, '', 'ordinary sponsor imports must not be marked as returns');
+assert.equal(ordinarySponsor.mothersCount, '', 'ordinary sponsor imports must not acquire an inferred mothers count');
+
 console.log('WhatsApp parser tests passed.');
