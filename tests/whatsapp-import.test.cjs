@@ -48,7 +48,7 @@ assert.ok(departureMigrationSource.includes('DROP FOREIGN KEY fk_mde_departures_
 const departureTable = schemaSource.slice(schemaSource.indexOf('CREATE TABLE IF NOT EXISTS mde_sponsor_departures'), schemaSource.indexOf('-- Stores before/after snapshots'));
 assert.ok(departureTable.includes('sponsor_name_snapshot VARCHAR(255) NOT NULL') && !departureTable.includes('sponsor_id'), 'fresh schemas store departures independently using required snapshots');
 assert.ok(reportPageSource.includes('d.reason, d.notes') && reportPageSource.includes('سبب المغادرة'), 'on-screen departure reports display reason and notes separately');
-assert.ok(exportSource.includes('d.reason, d.notes') && exportSource.includes("'سبب المغادرة'"), 'CSV and PDF exports display reason and notes separately');
+assert.ok(exportSource.includes('d.reason, d.notes') && exportSource.includes('سبب المغادرة:') && exportSource.includes('ملاحظات:'), 'CSV and PDF exports preserve both departure reason and notes in the notes cell');
 assert.ok(fs.readFileSync('includes/xlsx_template_export.php', 'utf8').includes("$row['reason'] ?? ''"), 'Excel export has a separate reason column');
 assert.ok(departureImportSource.includes('MDEDepartureReview.replace(records)') && departureImportSource.includes('whatsappLoadDepartures'), 'one action loads every parsed departure into the shared review list');
 assert.doesNotMatch(departureImportSource, /sponsor_id|mde_sponsors|resolveDepartureSponsor/, 'departure importer must not match against sponsor registration');
