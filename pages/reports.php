@@ -16,7 +16,7 @@ $monthEnd = $monthDate->modify('last day of this month')->format('Y-m-d');
 $monthLabel = $monthDate->format('m/Y');
 
 $newStmt = $pdo->prepare("
- SELECT sp.id AS sponsor_id, sp.sponsor_name, ss.id AS sponsorship_id,
+ SELECT sp.id AS sponsor_id, sp.sponsor_name, sp.original_joining_date, sp.return_date, sp.mothers_count, ss.id AS sponsorship_id,
         me.entry_date AS entry_date, mo.id AS mother_id,
         mo.mother_name, o.orphan_name,
         COALESCE(me.sponsorship_amount, 0) AS sponsorship_amount,
@@ -64,6 +64,9 @@ foreach ($newRows as $row) {
             'sponsor_id' => $sponsorId,
             'sponsor_name' => $row['sponsor_name'],
             'entry_date' => $row['entry_date'],
+            'original_joining_date' => $row['original_joining_date'] ?? null,
+            'return_date' => $row['return_date'] ?? null,
+            'mothers_count' => $row['mothers_count'] ?? null,
             'rows' => [],
         ];
     }
@@ -148,7 +151,7 @@ function mde_report_amount(mixed $value): string {
  <div class="table-responsive">
   <table class="table table-sm align-middle">
    <thead><tr>
-    <th>الرقم</th><th>إسم الكفيل</th><th>تاريخ الانضمام</th><th>إسم الأم</th><th>إسم اليتيم</th>
+    <th>الرقم</th><th>إسم الكفيل</th><th>تاريخ الانضمام</th><th>تاريخ الرجوع</th><th>عدد الأمهات</th><th>إسم الأم</th><th>إسم اليتيم</th>
     <th>قيمة الكفالة</th><th>الخدمات</th><th>تبرعات أخرى (نوع التبرع والقيمة)</th><th>بواسطة</th><th>المشرف</th><th>ملاحظات</th>
    </tr></thead>
    <tbody>
@@ -158,7 +161,9 @@ function mde_report_amount(mixed $value): string {
       <?php if ($i === 0): ?>
        <td class="grouped" rowspan="<?= $rowCount ?>"><?= $serial ?></td>
        <td class="grouped" rowspan="<?= $rowCount ?>"><?= mde_h($sponsor['sponsor_name']) ?></td>
-       <td class="grouped" rowspan="<?= $rowCount ?>"><?= mde_h(mde_report_date($sponsor['entry_date'])) ?></td>
+       <td class="grouped" rowspan="<?= $rowCount ?>"><?= mde_h(mde_report_date($sponsor['original_joining_date'] ?: $sponsor['entry_date'])) ?></td>
+       <td class="grouped" rowspan="<?= $rowCount ?>"><?= mde_h(mde_report_date($sponsor['return_date'])) ?></td>
+       <td class="grouped" rowspan="<?= $rowCount ?>"><?= $sponsor['mothers_count'] === null ? '' : (int) $sponsor['mothers_count'] ?></td>
       <?php endif; ?>
       <?php $mid = (string) $r['mother_id']; if (!isset($printedMothers[$mid])): $printedMothers[$mid] = true; ?>
        <td class="grouped" rowspan="<?= count($motherRuns[$mid]) ?>"><?= mde_h($r['mother_name']) ?></td>
@@ -173,9 +178,9 @@ function mde_report_amount(mixed $value): string {
      </tr>
     <?php endforeach; ?>
    <?php endforeach; ?>
-   <?php if (!$sponsors): ?><tr><td colspan="11" class="text-center">لا توجد سجلات كفلاء جدد لهذا الشهر.</td></tr><?php endif; ?>
+   <?php if (!$sponsors): ?><tr><td colspan="13" class="text-center">لا توجد سجلات كفلاء جدد لهذا الشهر.</td></tr><?php endif; ?>
    </tbody>
-   <tfoot><tr class="table-success fw-bold"><th colspan="5" class="text-end">الإجمالي</th><th><?= mde_report_amount($newSponsorshipTotal) ?></th><th><?= mde_report_amount($newServicesTotal) ?></th><th colspan="4"></th></tr></tfoot>
+   <tfoot><tr class="table-success fw-bold"><th colspan="7" class="text-end">الإجمالي</th><th><?= mde_report_amount($newSponsorshipTotal) ?></th><th><?= mde_report_amount($newServicesTotal) ?></th><th colspan="6"></th></tr></tfoot>
   </table>
  </div>
 
