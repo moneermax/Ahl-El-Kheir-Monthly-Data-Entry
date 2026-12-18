@@ -80,6 +80,16 @@ For existing installations, apply migrations 004 through 011 in their documented
 
 **Returning sponsors:** A WhatsApp message with an explicit `تاريخ الرجوع` and `عدد الأمهات` creates a new sponsor master record rather than reusing or changing the old one. When its name/file matches a departure snapshot, the original joining date is copied from the earliest historical sponsorship start date. If no departure snapshot matches, only identity and return metadata are placed in `mde_sponsor_return_archives`; no mothers, orphans, payments, or sponsorship links are archived. Departure snapshots remain read-only. Existing installations must apply migration 015 once after migration 014.
 
+Three dates stay separate for a returning sponsor: the **original joining date** (earliest historical `mde_sponsorships.start_date`, never typed or parsed), the **return date** (`تاريخ الرجوع`), and the **monthly entry date** (the entry form's date cell, defaulting to the return date). A `تاريخ الانضمام` line inside a return message is shown for review only and never becomes the entry date. Further rules:
+
+- Each sponsor group in a multi-sponsor batch has its own return date and mothers count; the batch collector reads them from that group.
+- A departure snapshot with no sponsorship history in this system is saved with an unknown (NULL) original joining date and a metadata-only archive row, instead of guessing.
+- Several historical masters with the same name (and file, when given) stop the save. Masters created by an earlier return are later episodes of the same identity: their stored original joining date is reused.
+- Submitting the same return again (same name, file and return date) is refused instead of creating a second master.
+- Later ordinary monthly entries for a returned sponsor go to the newest return master of that name and file. Its explicit mothers count is not recalculated from the form.
+
+Tests: `node tests/whatsapp-import.test.cjs` (parser), `tests/whatsapp-batch-dom.test.cjs` (real importer scripts in jsdom against a running copy), and `tests/returning-sponsors.integration.php` (MariaDB end to end: saving, rollback, reports, CSV, PDF, XLSX). The last two describe their setup in their headers; the integration test only runs against a database whose name ends in `_test` because it erases its data.
+
 ## Privacy and separation
 
 This repository is private. The CSV reference folder is denied direct HTTP access by Apache. Database credentials are ignored by Git. The application does not read or write the original management system's database, sessions, permissions, or workflows.

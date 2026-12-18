@@ -111,9 +111,13 @@ function applyEntry(record) {
   },
   updateTotals(){window.mdeUpdateAmountTotals?.();}
  });
+ syncReturnDateNote($('#entryDate'),returnFieldsFilled($('#returnDate'),$('#mothersCount')),payload.reportedJoiningDate);
  return result;
 }
 
+// Matches selectors such as [name="entered_by"]. A doubled backslash here once
+// turned the bracket into a character class, so batch operator/supervisor were dropped.
+const NAME_SELECTOR=/^\[name=["']?([^"']+)["']?\]$/;
 function node(tag,attrs={},text=''){
  const el=document.createElement(tag);
  Object.entries(attrs).forEach(([key,value])=>{if(key==='class')el.className=value;else if(key==='value')el.value=value;else if(key==='required')el.required=!!value;else el.setAttribute(key,String(value));});
@@ -128,6 +132,22 @@ function field(labelText,value,kind='text',key='',required=false){
  if(kind==='textarea'){input.rows=3;input.textContent=input.value;}
  wrap.append(input);return wrap;
 }
+// The entry form's date column is headed "تاريخ الانضمام". For a returning sponsor that
+// input holds the monthly entry date (defaulting to the return date), while the original
+// joining date comes from sponsorship history on the server. Say so inside the cell.
+function syncReturnDateNote(dateInput,isReturn,reportedJoiningDate=''){
+ if(!dateInput)return;
+ const cell=dateInput.closest('td')||dateInput.parentElement;if(!cell)return;
+ let note=cell.querySelector('[data-return-date-note]');
+ if(!isReturn){if(note)note.remove();dateInput.setAttribute('aria-label','تاريخ الانضمام');dateInput.title='';return;}
+ if(!note){note=node('div',{class:'small text-primary mt-1','data-return-date-note':'1'});dateInput.after(note);}
+ const parts=['كفيل عائد: هذا تاريخ الإدخال الشهري (افتراضياً تاريخ الرجوع).','تاريخ الانضمام الأصلي يُستخرج من سجل الكفالة التاريخي عند الحفظ ولا يُستبدل.'];
+ if(reportedJoiningDate)parts.push('تاريخ الانضمام الوارد في الرسالة: '+reportedJoiningDate+' (للمراجعة فقط).');
+ note.textContent=parts.join(' ');
+ dateInput.setAttribute('aria-label','تاريخ الإدخال الشهري للكفيل العائد');
+ dateInput.title='تاريخ الإدخال الشهري للكفيل العائد';
+}
+function returnFieldsFilled(returnInput,countInput){return !!(String(returnInput?.value||'').trim()||String(countInput?.value||'').trim());}
 function showBatchForm(show){
  const form=$('#entryForm'),editor=$('#whatsappBatchEditor');
  if(!form||!editor)return;
@@ -168,7 +188,7 @@ function renderBatch(records){
   const sponsorCells=[...sponsorSource.children].filter(cell=>cell.classList.contains('sponsor-span-cell')).map(cell=>cell.cloneNode(true));
   const sponsorField=(selector)=>{
    if(selector.startsWith('#'))return sponsorDescendants.find(el=>el.id===selector.slice(1))||null;
-   const named=selector.match(/^\\[name=["']?([^"']+)["']?\\]$/);
+   const named=selector.match(NAME_SELECTOR);
    return named?sponsorDescendants.find(el=>el.getAttribute('name')===named[1])||null:null;
   };
   const requiredSponsorFields=['#sponsorName','#fileNumber','#sponsorType','#entryDate','#entryNotes'];
@@ -176,11 +196,11 @@ function renderBatch(records){
   if(sponsorCells.length!==6||missingSponsorFields.length)throw new Error('قالب الكفيل غير مطابق: الخلايا '+sponsorCells.length+'؛ الحقول الناقصة '+(missingSponsorFields.join('، ')||'لا يوجد')+'.');
   const assign=(cell,selector,key,value)=>{
    const descendants=[...cell.getElementsByTagName('*')];
-   const el=selector.startsWith('#')?descendants.find(node=>node.id===selector.slice(1)):descendants.find(node=>node.getAttribute('name')===selector.match(/^\\[name=["']?([^"']+)["']?\\]$/)?.[1]);
+   const el=selector.startsWith('#')?descendants.find(node=>node.id===selector.slice(1)):descendants.find(node=>node.getAttribute('name')===selector.match(NAME_SELECTOR)?.[1]);
    if(!el)return;
    el.dataset.field=key;
    if(el.matches('select,[data-person-dropdown-value]')){
-    const opts=[...el.options],match=opts.find(o=>o.value===value||o.textContent.trim()===value);
+    const wanted=normalizePersonnelName(value),opts=[...el.options].filter(o=>o.value),exact=opts.find(o=>o.value===value),similar=opts.filter(o=>normalizePersonnelName(o.value)===wanted),match=value?(exact||(similar.length===1?similar[0]:null)):null;
     if(match)el.value=match.value;
     const root=el.closest('[data-person-dropdown]');
     if(root){const option=[...root.querySelectorAll('[data-person-dropdown-option]')].find(o=>o.dataset.value===el.value);if(option){const toggle=root.querySelector('[data-person-dropdown-toggle]');if(toggle)toggle.textContent=option.textContent.trim();}}
@@ -201,6 +221,10 @@ function renderBatch(records){
   const mothersCountField=node('input',{type:'number',min:'1',max:'65535',step:'1',class:'form-control form-control-sm','data-field':'mothersCount',value:fields.mothersCount||'','aria-label':'عدد الأمهات عند الرجوع لهذا الكفيل',placeholder:'عدد الأمهات'});
   returnDetails.append(returnDateField,mothersCountField);
   sponsorCells[1].append(returnDetails);
+  const groupDateInput=[...sponsorCells[3].getElementsByTagName('input')].find(el=>el.dataset.field==='date');
+  const refreshGroupReturnNote=()=>syncReturnDateNote(groupDateInput,returnFieldsFilled(returnDateField,mothersCountField),p.reportedJoiningDate);
+  returnDateField.addEventListener('input',refreshGroupReturnNote);mothersCountField.addEventListener('input',refreshGroupReturnNote);
+  refreshGroupReturnNote();
   // Keep each sponsor's source totals as internal validation data; the visible
   // expected-total inputs remain the single shared controls in the totals bar.
   noteCell.dataset.sponsorTotals=groupId;
@@ -401,6 +425,10 @@ if(batchForm)batchForm.addEventListener('submit',event=>{
  if(problems.length){event.preventDefault();status.textContent='راجع: '+[...new Set(problems)].join('، ');status.scrollIntoView({block:'center'});return;}
  $('#whatsappBatchPayload').value=JSON.stringify(payload);
  if(!window.confirm('سيتم حفظ '+payload.length+' كفلاء في معاملة واحدة. إذا فشل أي سجل فلن يُحفظ أي سجل. هل تريد المتابعة؟')){event.preventDefault();$('#whatsappBatchPayload').value='';}
+});
+document.addEventListener('input',event=>{
+ if(!event.target||!event.target.matches||!event.target.matches('#returnDate,#mothersCount'))return;
+ syncReturnDateNote($('#entryDate'),returnFieldsFilled($('#returnDate'),$('#mothersCount')));
 });
 const batchCancel=$('#whatsappBatchCancel');
 if(batchCancel)batchCancel.addEventListener('click',()=>showBatchForm(false));

@@ -66,6 +66,7 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
                 || (int) $mothersCountRaw < 1 || (int) $mothersCountRaw > 65535) {
                 throw new InvalidArgumentException('رسالة العودة تحتاج عدداً صحيحاً موجباً في حقل عدد الأمهات.');
             }
+            // Monthly entry date defaults to the return date; it never feeds the joining date.
             if ($entryDate === '') $entryDate = $returnDate;
             $normalizeArabic = static function (string $value): string {
                 $value = strtr(trim($value), [
@@ -99,43 +100,67 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
                     if ($snapshotFile !== '') $fileNumber = $snapshotFile;
                 }
             }
+            // A return that was already registered (same name, same file when known, same
+            // return date) must not create a second sponsor master on a repeated paste.
+            $priorReturnLookup = $pdo->prepare(
+                'SELECT id, file_number FROM mde_sponsors
+                 WHERE LOWER(TRIM(sponsor_name)) = LOWER(TRIM(?)) AND return_date = ?
+                 FOR UPDATE'
+            );
+            $priorReturnLookup->execute([$sponsorName, $returnDate]);
+            foreach ($priorReturnLookup->fetchAll() as $priorReturn) {
+                if ($fileNumber === '' || $normalizeArabic((string) ($priorReturn['file_number'] ?? '')) === $normalizeArabic($fileNumber)) {
+                    throw new InvalidArgumentException('عودة هذا الكفيل بتاريخ الرجوع نفسه مسجلة مسبقاً (سجل الكفيل رقم ' . (int) $priorReturn['id'] . '). لم يتم إنشاء سجل مكرر؛ أدخل الأشهر التالية كإدخال عادي دون بيانات الرجوع.');
+                }
+            }
+            $archiveReturn = true;
             if ($departureRows) {
+                // One row per historical sponsor master with its earliest sponsorship start.
                 $historyLookup = $pdo->prepare(
-                    'SELECT sp.id, sp.file_number, rel.start_date
+                    'SELECT sp.id, sp.file_number, sp.original_joining_date, sp.return_date,
+                            MIN(rel.start_date) AS first_start_date
                      FROM mde_sponsors sp
                      LEFT JOIN mde_sponsorships rel ON rel.sponsor_id = sp.id
                      WHERE LOWER(TRIM(sp.sponsor_name)) = LOWER(TRIM(?))
-                     ORDER BY sp.id, rel.start_date
-                     FOR UPDATE'
+                     GROUP BY sp.id, sp.file_number, sp.original_joining_date, sp.return_date
+                     ORDER BY sp.id'
                 );
                 $historyLookup->execute([$sponsorName]);
-                $historyRowsRaw = $historyLookup->fetchAll();
-                $historyBySponsor = [];
-                foreach ($historyRowsRaw as $historyRow) {
-                    $historyFile = $normalizeArabic((string) ($historyRow['file_number'] ?? ''));
-                    if ($fileNumber !== '' && $historyFile !== $normalizeArabic($fileNumber)) continue;
-                    $historyId = (int) $historyRow['id'];
-                    if (!isset($historyBySponsor[$historyId])) {
-                        $historyBySponsor[$historyId] = ['id' => $historyId, 'file_number' => $historyRow['file_number'], 'original_joining_date' => null];
-                    }
-                    if (!empty($historyRow['start_date']) && $historyBySponsor[$historyId]['original_joining_date'] === null) {
-                        $historyBySponsor[$historyId]['original_joining_date'] = (string) $historyRow['start_date'];
-                    }
-                }
-                $historyRows = array_values($historyBySponsor);
+                $historyRows = $historyLookup->fetchAll();
                 if ($fileNumber !== '') {
                     $historyRows = array_values(array_filter($historyRows, static fn(array $row): bool =>
                         $normalizeArabic((string) ($row['file_number'] ?? '')) === $normalizeArabic($fileNumber)
                     ));
                 }
-                if (count($historyRows) > 1) {
-                    throw new InvalidArgumentException('وجدنا أكثر من سجل تاريخي مطابق للكفيل العائد. أوقفنا الحفظ لتحديد تاريخ الانضمام الصحيح يدوياً.');
+                // Masters created by an earlier return carry the original joining date of the
+                // first registration; they are later episodes of the same identity, not rivals.
+                $originalMasters = array_values(array_filter($historyRows, static fn(array $row): bool => empty($row['return_date'])));
+                $returnMasters = array_values(array_filter($historyRows, static fn(array $row): bool => !empty($row['return_date'])));
+                if (count($originalMasters) > 1) {
+                    throw new InvalidArgumentException('وجدنا أكثر من سجل تاريخي مطابق للكفيل العائد. أوقفنا الحفظ لتحديد تاريخ الانضمام الصحيح يدوياً؛ أدخل رقم الملف الصحيح أو راجع السجلات.');
                 }
-                if (count($historyRows) !== 1 || empty($historyRows[0]['original_joining_date'])) {
-                    throw new InvalidArgumentException('سجل المغادرة موجود لكن لم نعثر على سجل كفالة تاريخي واحد بتاريخ انضمام واضح. أوقفنا الحفظ حتى لا نخمن تاريخ الانضمام.');
+                if (count($originalMasters) === 1) {
+                    if (!empty($originalMasters[0]['first_start_date'])) {
+                        $originalJoiningDate = (string) $originalMasters[0]['first_start_date'];
+                        $archiveReturn = false;
+                    }
+                } elseif ($returnMasters) {
+                    $earlierOriginalDates = array_values(array_unique(array_filter(array_map(
+                        static fn(array $row): string => (string) ($row['original_joining_date'] ?? ''),
+                        $returnMasters
+                    ))));
+                    if (count($earlierOriginalDates) > 1) {
+                        throw new InvalidArgumentException('سجلات العودة السابقة لهذا الكفيل تحمل تواريخ انضمام مختلفة. أوقفنا الحفظ حتى تتم مراجعتها يدوياً.');
+                    }
+                    if (count($earlierOriginalDates) === 1) {
+                        $originalJoiningDate = $earlierOriginalDates[0];
+                        $archiveReturn = false;
+                    }
                 }
-                $originalJoiningDate = (string) $historyRows[0]['original_joining_date'];
-            } else {
+            }
+            if ($archiveReturn) {
+                // No departure snapshot, or a snapshot without sponsorship history in this
+                // system: keep metadata only and leave the original joining date unknown.
                 $archive = $pdo->prepare(
                     'INSERT INTO mde_sponsor_return_archives
                      (sponsor_name_snapshot, file_number_snapshot, original_joining_date, return_date, mothers_count)
@@ -162,7 +187,7 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
             $sponsorId = (int) $pdo->lastInsertId();
         } else {
             $findSponsorStmt = $pdo->prepare(
-                'SELECT id, sponsor_type, file_number
+                'SELECT id, sponsor_type, file_number, return_date
                  FROM mde_sponsors
                  WHERE LOWER(TRIM(sponsor_name)) = LOWER(TRIM(?))
                  ORDER BY id
@@ -190,6 +215,15 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
                     static fn (array $row): bool =>
                         $normalizeFileNumber((string) ($row['file_number'] ?? '')) === $wantedFileNumber
                 ));
+                if (count($fileMatches) > 1) {
+                    // A return creates a new master with the same name and file. Later monthly
+                    // entries belong to the newest return master, but only when it is the
+                    // newest record of that name and file; anything else still stops.
+                    $newestMatch = $fileMatches[count($fileMatches) - 1];
+                    if (!empty($newestMatch['return_date'])) {
+                        $fileMatches = [$newestMatch];
+                    }
+                }
                 if (count($fileMatches) !== 1) {
                     throw new InvalidArgumentException(
                         'هذا الاسم مسجل لأكثر من كفيل. أدخل رقم الملف المطابق للسجل الصحيح؛ لم يتم اختيار أي سجل تلقائياً ولم يتم إنشاء كفيل جديد.'
@@ -210,8 +244,12 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
                     $updates[] = 'file_number = ?';
                     $updateValues[] = $fileNumber;
                 }
-                $updates[] = 'mothers_count = ?';
-                $updateValues[] = $mothersCount;
+                // A returning sponsor's mothers count was given explicitly at return;
+                // ordinary monthly entries must not recalculate it from the form.
+                if (empty($existingSponsor['return_date'])) {
+                    $updates[] = 'mothers_count = ?';
+                    $updateValues[] = $mothersCount;
+                }
                 if ($updates) {
                     $updateValues[] = $sponsorId;
                     $pdo->prepare('UPDATE mde_sponsors SET ' . implode(', ', $updates) . ' WHERE id = ?')

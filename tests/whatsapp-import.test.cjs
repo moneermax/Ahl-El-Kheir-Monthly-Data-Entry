@@ -31,7 +31,7 @@ assert.ok(schemaSource.includes('original_joining_date DATE NULL') && schemaSour
 assert.ok(returnMigrationSource.includes('ADD COLUMN original_joining_date') && returnMigrationSource.includes('ADD COLUMN return_date') && returnMigrationSource.includes('ADD COLUMN mothers_count'), 'migration 015 adds the return metadata columns');
 assert.ok(returnMigrationSource.includes('CREATE TABLE IF NOT EXISTS mde_sponsor_return_archives'), 'unmatched returns have a metadata-only archive table');
 assert.ok(entryPageSource.includes('$isReturn = $returnDate !==') && entryPageSource.includes('INSERT INTO mde_sponsor_return_archives'), 'return registration is distinct from ordinary sponsor matching and archives unmatched departures');
-assert.ok(entryPageSource.includes('ORDER BY sp.id, rel.start_date') && entryPageSource.includes('historyBySponsor'), 'original joining date is derived from the earliest sponsorship episode without aggregating ambiguous sponsor identities');
+assert.ok(entryPageSource.includes('MIN(rel.start_date) AS first_start_date') && entryPageSource.includes('GROUP BY sp.id, sp.file_number'), 'original joining date is derived from the earliest sponsorship episode without aggregating ambiguous sponsor identities');
 assert.ok(reportPageSource.includes('sp.original_joining_date, sp.return_date, sp.mothers_count') && exportSource.includes('sp.original_joining_date, sp.return_date, sp.mothers_count'), 'on-screen and downloadable reports include the return metadata');
 
 assert.ok(departurePageSource.includes('INSERT INTO mde_sponsor_departures'), 'departure form writes to its own departure table');
@@ -1277,5 +1277,48 @@ const incompleteReturn = parser.entry('الكفيل: مهند عبدالله ا�
 assert.equal(incompleteReturn.isReturn, true, 'an incomplete return must remain classified as a return');
 assert.equal(incompleteReturn.returnDate, '', 'a return date without an explicit year must not be inferred');
 
+// Two returning sponsors in one message: independent metadata, and a joining date
+// written in a return message never becomes the monthly entry date.
+const twoReturnsMessage = `الكفيل: أحمد محمد أحمد الناير
+الأم: التومه ادم محمد
+اليتيم: عبدالمنطلب
+المبلغ: 10000
+خدمات: 2000
+تاريخ الرجوع: 18/12/2026
+عدد الأمهات: 1
+ملف: 2024
+
+الكفيل: محمد عبدالله احمد
+الأم: فاطمة محمد
+اليتيم: عمر محمد
+المبلغ: 15000
+خدمات: 3000
+تاريخ الرجوع: 15/12/2026
+عدد الأمهات: 2
+ملف: 2025
+تاريخ الانضمام: 15/03/2024`;
+const twoReturns = parser.applyMessageLevelFields(parser.split(twoReturnsMessage).map((part, index) => parser.entry(part, index, '2026-12-18')), twoReturnsMessage);
+assert.equal(twoReturns.length, 2, 'two sponsor labels produce two records');
+assert.deepEqual(Array.from(twoReturns, r => [r.sponsor, r.file, r.returnDate, r.mothersCount, r.sponsorship, r.services]), [
+  ['أحمد محمد أحمد الناير', '2024', '2026-12-18', '1', '10000', '2000'],
+  ['محمد عبدالله احمد', '2025', '2026-12-15', '2', '15000', '3000'],
+], 'each returning sponsor keeps its own return date, count, file and amounts');
+assert.deepEqual(Array.from(twoReturns, r => r.date), ['2026-12-18', '2026-12-15'], 'monthly entry date defaults to each sponsor\'s own return date');
+assert.equal(twoReturns[1].reportedJoiningDate, '2024-03-15', 'a joining date written in a return message is kept for review only');
+assert.notEqual(twoReturns[1].date, '2024-03-15', 'a joining date in a return message must never become the monthly entry date');
+const twoReturnPayloads = twoReturns.map(r => parser.buildEntryFormPayload(r));
+assert.deepEqual(Array.from(twoReturnPayloads, p => [p.fields.date, p.fields.returnDate, p.fields.mothersCount, p.isReturn]), [
+  ['2026-12-18', '2026-12-18', '1', true], ['2026-12-15', '2026-12-15', '2', true],
+], 'payloads are independent per sponsor');
+const returnWithEntryDate = parser.entry('الكفيل: مهند عبدالله احمد\nالأم: هنده مصطفي محمد\nاليتيم: عوض محمد\nتاريخ الرجوع: 18/12/2026\nعدد الأمهات: 1\nتاريخ الإدخال: 20/12/2026', 0);
+assert.equal(returnWithEntryDate.date, '2026-12-20', 'an explicit entry date in a return message is used as the monthly entry date');
+assert.equal(returnWithEntryDate.returnDate, '2026-12-18', 'the return date stays separate from an explicit entry date');
+const ordinaryWithJoining = parser.entry('الكفيل: مهند عبدالله احمد\nالأم: هنده مصطفي محمد\nاليتيم: عوض محمد\nتاريخ الانضمام: 05/12/2026', 0);
+assert.equal(ordinaryWithJoining.date, '2026-12-05', 'ordinary sponsors keep using the joining-date label as before');
+assert.equal(ordinaryWithJoining.reportedJoiningDate, '', 'ordinary sponsors get no reported joining date');
+const onlyCount = parser.entry('الكفيل: مهند عبدالله احمد\nالأم: هنده مصطفي محمد\nاليتيم: عوض محمد\nعدد الأمهات: 2', 0);
+assert.equal(onlyCount.isReturn, true, 'a mothers count without a return date is still treated as an incomplete return, not an ordinary sponsor');
+assert.ok(onlyCount.warnings.some(w => w.includes('تاريخ الرجوع')), 'missing return date is reported');
+assert.ok(importSource.includes('NAME_SELECTOR=/^\\[name='), 'batch operator/supervisor selectors use a working [name=...] pattern');
 
 console.log('WhatsApp parser tests passed.');
