@@ -818,7 +818,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         foreach ($workbookDom->getElementsByTagNameNS($mainNs,'definedName') as $definedName) {
             if (!($definedName instanceof DOMElement) || $definedName->getAttribute('name') !== '_xlnm.Print_Area') continue;
             if ($definedName->getAttribute('localSheetId') === '0') {
-                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$N
+                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$N$' . (5 + count($rows1));
             } elseif ($definedName->getAttribute('localSheetId') === '1') {
                 $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
             }
