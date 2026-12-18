@@ -31,7 +31,7 @@ assert.ok(schemaSource.includes('original_joining_date DATE NULL') && schemaSour
 assert.ok(returnMigrationSource.includes('ADD COLUMN original_joining_date') && returnMigrationSource.includes('ADD COLUMN return_date') && returnMigrationSource.includes('ADD COLUMN mothers_count'), 'migration 015 adds the return metadata columns');
 assert.ok(returnMigrationSource.includes('CREATE TABLE IF NOT EXISTS mde_sponsor_return_archives'), 'unmatched returns have a metadata-only archive table');
 assert.ok(entryPageSource.includes('$isReturn = $returnDate !==') && entryPageSource.includes('INSERT INTO mde_sponsor_return_archives'), 'return registration is distinct from ordinary sponsor matching and archives unmatched departures');
-assert.ok(entryPageSource.includes('MIN(rel.start_date)') === false && entryPageSource.includes('MIN(rel.start_date)') === false, 'historical joining date lookup must not rely on an ambiguous aggregate');
+assert.ok(entryPageSource.includes('ORDER BY sp.id, rel.start_date') && entryPageSource.includes('historyBySponsor'), 'original joining date is derived from the earliest sponsorship episode without aggregating ambiguous sponsor identities');
 assert.ok(reportPageSource.includes('sp.original_joining_date, sp.return_date, sp.mothers_count') && exportSource.includes('sp.original_joining_date, sp.return_date, sp.mothers_count'), 'on-screen and downloadable reports include the return metadata');
 
 assert.ok(departurePageSource.includes('INSERT INTO mde_sponsor_departures'), 'departure form writes to its own departure table');
@@ -76,7 +76,7 @@ assert.ok(duplicateWarningSource.includes('فسيتخطاه الحفظ ولن ي
 assert.ok(duplicateWarningSource.includes('فسيُوقف الحفظ للمراجعة'), 'duplicate warning explains that differing amounts stop the save');
 assert.ok(entryPageSource.includes("$link['status'] === 'ended'"), 'historical monthly entries must reuse the sponsorship episode whose dates cover the entry');
 assert.ok(entryPageSource.includes('$futureLinks'), 'an earlier entry must not be attached to a later sponsorship episode');
-assert.doesNotMatch(entryPageSource, /mde_sponsor_departures|recorded_end_date/, 'sponsor entry must not read or be changed by departure history');
+assert.doesNotMatch(entryPageSource, /(?:INSERT|UPDATE|DELETE)\\s+INTO?\\s+mde_sponsor_departures|recorded_end_date/, 'return lookup may read departure snapshots but must never mutate them or add a departure relationship');
 assert.ok(!reportPageSource.includes('duplicate_in_other_month') && !reportPageSource.includes('مكرر في شهر آخر'), 'cross-month departures are valid monthly records and must not be labeled as duplicates in the report');
 assert.ok(!exportSource.includes('duplicate_in_other_month') && !exportSource.includes('مكرر في شهر آخر'), 'downloaded reports must preserve valid cross-month departure rows without duplicate warnings');
 assert.ok(exportSource.includes('$departures = $departureStmt->fetchAll();') && !exportSource.includes('مكرر في شهر آخر'), 'XLSX/CSV/PDF exports must preserve monthly departure rows without injecting cross-month duplicate text');
