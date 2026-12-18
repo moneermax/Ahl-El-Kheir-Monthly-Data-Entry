@@ -58,8 +58,8 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
         $isReturn = $returnDate !== '' || $mothersCountRaw !== '';
         $originalJoiningDate = null;
         if ($isReturn) {
-            if ($returnDate === '' || !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $returnDate)
-                || DateTimeImmutable::createFromFormat('!Y-m-d', $returnDate)?->format('Y-m-d') !== $returnDate) {
+            $returnDateObject = $returnDate !== '' ? DateTimeImmutable::createFromFormat('!Y-m-d', $returnDate) : false;
+            if ($returnDate === '' || !$returnDateObject || $returnDateObject->format('Y-m-d') !== $returnDate) {
                 throw new InvalidArgumentException('رسالة العودة تحتاج تاريخ رجوع صحيحاً بصيغة يوم/شهر/سنة.');
             }
             if ($mothersCountRaw === '' || filter_var($mothersCountRaw, FILTER_VALIDATE_INT) === false
@@ -73,7 +73,7 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
                     '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
                 ]);
                 $value = preg_replace('/\\s+/u', ' ', $value) ?? $value;
-                return mb_strtolower($value, 'UTF-8');
+                return strtolower($value);
             };
             $departureLookup = $pdo->prepare(
                 'SELECT sponsor_name_snapshot, file_number_snapshot
@@ -97,15 +97,28 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
             }
             if ($departureRows) {
                 $historyLookup = $pdo->prepare(
-                    'SELECT sp.id, sp.file_number, MIN(rel.start_date) AS original_joining_date
+                    'SELECT sp.id, sp.file_number, rel.start_date
                      FROM mde_sponsors sp
                      LEFT JOIN mde_sponsorships rel ON rel.sponsor_id = sp.id
                      WHERE LOWER(TRIM(sp.sponsor_name)) = LOWER(TRIM(?))
-                     GROUP BY sp.id, sp.file_number
+                     ORDER BY sp.id, rel.start_date
                      FOR UPDATE'
                 );
                 $historyLookup->execute([$sponsorName]);
-                $historyRows = $historyLookup->fetchAll();
+                $historyRowsRaw = $historyLookup->fetchAll();
+                $historyBySponsor = [];
+                foreach ($historyRowsRaw as $historyRow) {
+                    $historyFile = $normalizeArabic((string) ($historyRow['file_number'] ?? ''));
+                    if ($fileNumber !== '' && $historyFile !== $normalizeArabic($fileNumber)) continue;
+                    $historyId = (int) $historyRow['id'];
+                    if (!isset($historyBySponsor[$historyId])) {
+                        $historyBySponsor[$historyId] = ['id' => $historyId, 'file_number' => $historyRow['file_number'], 'original_joining_date' => null];
+                    }
+                    if (!empty($historyRow['start_date']) && $historyBySponsor[$historyId]['original_joining_date'] === null) {
+                        $historyBySponsor[$historyId]['original_joining_date'] = (string) $historyRow['start_date'];
+                    }
+                }
+                $historyRows = array_values($historyBySponsor);
                 if ($fileNumber !== '') {
                     $historyRows = array_values(array_filter($historyRows, static fn(array $row): bool =>
                         $normalizeArabic((string) ($row['file_number'] ?? '')) === $normalizeArabic($fileNumber)
@@ -114,9 +127,10 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
                 if (count($historyRows) > 1) {
                     throw new InvalidArgumentException('وجدنا أكثر من سجل تاريخي مطابق للكفيل العائد. أوقفنا الحفظ لتحديد تاريخ الانضمام الصحيح يدوياً.');
                 }
-                if (count($historyRows) === 1 && !empty($historyRows[0]['original_joining_date'])) {
-                    $originalJoiningDate = (string) $historyRows[0]['original_joining_date'];
+                if (count($historyRows) !== 1 || empty($historyRows[0]['original_joining_date'])) {
+                    throw new InvalidArgumentException('سجل المغادرة موجود لكن لم نعثر على سجل كفالة تاريخي واحد بتاريخ انضمام واضح. أوقفنا الحفظ حتى لا نخمن تاريخ الانضمام.');
                 }
+                $originalJoiningDate = (string) $historyRows[0]['original_joining_date'];
             } else {
                 $archive = $pdo->prepare(
                     'INSERT INTO mde_sponsor_return_archives
