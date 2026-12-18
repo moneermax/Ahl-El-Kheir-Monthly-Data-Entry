@@ -274,7 +274,7 @@ if(!panel)return;
 const input=$('#whatsappMessage',panel),analyze=$('#whatsappAnalyze',panel),apply=$('#whatsappApply',panel),status=$('#whatsappStatus',panel),details=$('#whatsappDetails',panel);
 let records=[],pendingIndex=null;
 const storageKey='mdeWhatsappQueue:entry',pendingKey='mdeWhatsappPending:entry';
-function hasRequiredFields(record){return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0&&(!record.returnDate||!!record.mothersCount)&&(!record.mothersCount||!!record.returnDate);}
+function hasRequiredFields(record){return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0&&(!record.isReturn||(!!record.returnDate&&!!record.mothersCount));}
 function render(){
  const valid=records.length>0&&records.every(hasRequiredFields);
  const missing=[];
