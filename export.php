@@ -25,7 +25,7 @@ $filenameMonth = $monthDate->format('Y-m');
 $year = $monthDate->format('Y');
 
 $newStmt = $pdo->prepare("
- SELECT sp.id AS sponsor_id, sp.sponsor_name, ss.id AS sponsorship_id,
+ SELECT sp.id AS sponsor_id, sp.sponsor_name, sp.original_joining_date, sp.return_date, sp.mothers_count, ss.id AS sponsorship_id,
         me.entry_date AS entry_date, mo.id AS mother_id,
         mo.mother_name, o.orphan_name,
         COALESCE(me.sponsorship_amount, 0) AS sponsorship_amount,
@@ -73,6 +73,9 @@ foreach ($newRows as $row) {
             'sponsor_id' => $sponsorId,
             'sponsor_name' => $row['sponsor_name'],
             'entry_date' => $row['entry_date'],
+            'original_joining_date' => $row['original_joining_date'] ?? null,
+            'return_date' => $row['return_date'] ?? null,
+            'mothers_count' => $row['mothers_count'] ?? null,
             'rows' => [],
         ];
     }
@@ -129,7 +132,7 @@ $dateText = static function (?string $value): string {
 $amountText = static fn(mixed $value): string => number_format((int) $value);
 $escape = static fn(mixed $value): string => htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-$newHeaders = ['الرقم','إسم الكفيل','تاريخ الانضمام','إسم الأم','إسم اليتيم','قيمة الكفالة','الخدمات','نوع التبرع','قيمة التبرع','بواسطة','المشرف','ملاحظات'];
+$newHeaders = ['الرقم','إسم الكفيل','تاريخ الانضمام','تاريخ الرجوع','عدد الأمهات','إسم الأم','إسم اليتيم','قيمة الكفالة','الخدمات','نوع التبرع','قيمة التبرع','بواسطة','المشرف','ملاحظات'];
 $departureHeaders = ['الرقم','ملف','إسم الكفيل','تاريخ المغادرة','عدد الأيتام','قيمة الكفالة','خدمات','آخر سداد','ملاحظات'];
 $newFlatRows = [];
 $serial = 0;
@@ -143,7 +146,8 @@ foreach ($sponsors as $sponsor) {
     $sponsorNote = implode("\n", array_keys($sponsorNotes));
     foreach ($sponsor['rows'] as $rowIndex => $row) {
         $newFlatRows[] = [
-            $serial, $sponsor['sponsor_name'], $dateText($sponsor['entry_date']),
+            $serial, $sponsor['sponsor_name'], $dateText($sponsor['original_joining_date'] ?: $sponsor['entry_date']),
+            $dateText($sponsor['return_date']), $sponsor['mothers_count'] === null ? '' : (int) $sponsor['mothers_count'],
             $row['mother_name'], $row['orphan_name'], (int) $row['sponsorship_amount'],
             (int) $row['services_amount'], $row['other_donation_types'], $row['other_donation_amounts'],
             $row['entered_by'], $row['supervisor_name'], $rowIndex === 0 ? $sponsorNote : '',
@@ -179,9 +183,9 @@ if ($format === 'csv') {
         fputcsv($out, ['كفلاء جدد ' . $year]);
         fputcsv($out, $newHeaders);
         foreach ($newFlatRows as $row) fputcsv($out, array_map($csvSafe, $row));
-        $newTotalSponsorship = array_sum(array_column($newFlatRows, 5));
-        $newTotalServices = array_sum(array_column($newFlatRows, 6));
-        fputcsv($out, array_map($csvSafe, ['', '', '', '', 'الإجمالي', $newTotalSponsorship, $newTotalServices, '', '', '', '', '']));
+        $newTotalSponsorship = array_sum(array_column($newFlatRows, 7));
+        $newTotalServices = array_sum(array_column($newFlatRows, 8));
+        fputcsv($out, array_map($csvSafe, ['', '', '', '', '', '', 'الإجمالي', $newTotalSponsorship, $newTotalServices, '', '', '', '', '']));
     }
     if ($reportType !== 'new') {
         if ($reportType === 'both') fputcsv($out, []);
@@ -225,7 +229,7 @@ foreach ($newFlatRows as $row) {
 }
 $newTotalSponsorship = array_sum(array_column($newFlatRows, 5));
 $newTotalServices = array_sum(array_column($newFlatRows, 6));
-$html .= '<tr style="font-weight:bold;background-color:#e2f0e6"><td colspan="5">الإجمالي</td><td>' . $amountText($newTotalSponsorship) . '</td><td>' . $amountText($newTotalServices) . '</td><td colspan="5"></td></tr></table>';
+$html .= '<tr style="font-weight:bold;background-color:#e2f0e6"><td colspan="7">الإجمالي</td><td>' . $amountText($newTotalSponsorship) . '</td><td>' . $amountText($newTotalServices) . '</td><td colspan="5"></td></tr></table>';
 }
 if ($reportType !== 'new') {
 $html .= '<br/><h3>كفلاء طلعوا ' . $escape($year) . '</h3><table border="1" cellpadding="4"><tr style="background-color:#17365d;color:#ffffff;font-weight:bold">';
