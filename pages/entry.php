@@ -106,11 +106,6 @@ $lastSavedSponsorName = $pdo->query(
 <form method="post" id="entryForm" class="entry-card">
 <input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
 <input type="hidden" name="batch_records" id="whatsappBatchPayload" value="">
-<div class="return-panel" id="returnDetails">
- <div class="return-panel-title">كفيل عائد؟ <span>اتركهما فارغين للكفيل الجديد</span></div>
- <div class="return-panel-field"><label for="returnDate">تاريخ الرجوع</label><input type="date" class="form-control form-control-sm" name="return_date" id="returnDate" value=""></div>
- <div class="return-panel-field"><label for="mothersCount">عدد الأمهات</label><input type="number" min="1" max="65535" step="1" class="form-control form-control-sm" name="mothers_count" id="mothersCount" value="" placeholder="مثال: 2"></div>
-</div>
 <div id="entryDuplicateWarning" class="alert alert-warning border-warning border-2 py-2 mb-2" role="status" aria-live="polite" hidden></div>
 <div class="register-head">
  <h2 class="register-title">سجل الكفالة <span>كفيل ← أم ← يتيم</span></h2>
@@ -119,17 +114,17 @@ $lastSavedSponsorName = $pdo->query(
 
 <div class="entry-register-wrap">
 <table class="entry-register" id="entryRegister">
- <colgroup><col style="width:2.5%"><col style="width:14%"><col style="width:7%"><col style="width:8.5%"><col style="width:11%"><col style="width:13%"><col style="width:7%"><col style="width:6.5%"><col style="width:11%"><col style="width:9.5%"><col style="width:10%"></colgroup>
+ <colgroup><col style="width:2.5%"><col style="width:12.5%"><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:10.5%"><col style="width:12%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:9.5%"><col style="width:8.5%"><col style="width:8.5%"></colgroup>
  <thead>
   <tr>
-   <th class="h-sponsor">#</th><th class="h-sponsor">الكفيل</th><th class="h-sponsor">الملف / النوع</th><th class="h-sponsor">تاريخ الانضمام</th>
+   <th class="h-sponsor">#</th><th class="h-sponsor">الكفيل</th><th class="h-sponsor">الملف / النوع</th><th class="h-sponsor">تاريخ الانضمام</th><th class="h-sponsor h-return">تاريخ الرجوع / عدد الأمهات <small>للكفيل العائد فقط</small></th>
    <th class="h-mother">الأم</th>
    <th class="h-orphan">اليتيم</th><th class="h-orphan">الكفالة</th><th class="h-orphan">الخدمات</th><th class="h-orphan">تبرعات أخرى (لليتيم)</th>
    <th class="h-sponsor">بواسطة / المشرف</th><th class="h-sponsor">ملاحظات</th>
   </tr>
  </thead>
  <tbody id="families"></tbody>
- <tfoot><tr class="table-success fw-bold"><th colspan="6" class="text-end">الإجمالي</th><th class="text-center" id="entryTotalSponsorship">0</th><th class="text-center" id="entryTotalServices">0</th><th colspan="3"></th></tr></tfoot>
+ <tfoot><tr class="table-success fw-bold"><th colspan="7" class="text-end">الإجمالي</th><th class="text-center" id="entryTotalSponsorship">0</th><th class="text-center" id="entryTotalServices">0</th><th colspan="3"></th></tr></tfoot>
 </table>
 </div>
 
@@ -158,6 +153,10 @@ $lastSavedSponsorName = $pdo->query(
   <select class="form-select form-select-sm" name="sponsor_type" id="sponsorType" aria-label="نوع الكفيل"><option value="" title="تلقائي للكفيل المسجل">تلقائي</option><option value="individual">فردي</option><option value="tree">🌳 شجرة</option></select>
  </td>
  <td class="sponsor-span-cell"><input type="date" class="form-control form-control-sm date-input" name="entry_date" id="entryDate" aria-label="تاريخ الانضمام" required value="<?= date('Y-m-d') ?>"></td>
+ <td class="sponsor-span-cell return-cell" title="اتركهما فارغين للكفيل الجديد. للكفيل العائد أدخل التاريخ والعدد معاً.">
+  <label class="cell-field"><span>تاريخ الرجوع</span><input type="date" class="form-control form-control-sm date-input" name="return_date" id="returnDate" value="" aria-label="تاريخ الرجوع"></label>
+  <label class="cell-field"><span>عدد الأمهات</span><input type="number" min="1" max="65535" step="1" class="form-control form-control-sm" name="mothers_count" id="mothersCount" value="" placeholder="—" aria-label="عدد الأمهات عند الرجوع"></label>
+ </td>
  <td class="sponsor-span-cell">
   <div class="personnel-option-editor" data-personnel-role="operator">
    <?php mde_person_dropdown('enteredBy', 'entered_by', $mdeEnteredByOptions, 'بواسطة', '', true); ?>

@@ -117,6 +117,8 @@ function applyEntry(record) {
 
 // Matches selectors such as [name="entered_by"]. A doubled backslash here once
 // turned the bracket into a character class, so batch operator/supervisor were dropped.
+// Sponsor cells: #, name, file/type, joining date, return date + mothers count (before the mother column), then operator/supervisor and notes.
+const SPONSOR_CELL_COUNT=7,LEADING_SPONSOR_CELLS=5;
 const NAME_SELECTOR=/^\[name=["']?([^"']+)["']?\]$/;
 function node(tag,attrs={},text=''){
  const el=document.createElement(tag);
@@ -138,10 +140,11 @@ function field(labelText,value,kind='text',key='',required=false){
 function syncReturnDateNote(dateInput,isReturn,reportedJoiningDate=''){
  if(!dateInput)return;
  const cell=dateInput.closest('td')||dateInput.parentElement;if(!cell)return;
+ const returnCell=cell.nextElementSibling;if(returnCell&&returnCell.classList.contains('return-cell'))returnCell.classList.toggle('is-return',!!isReturn);
  let note=cell.querySelector('[data-return-date-note]');
  if(!isReturn){if(note)note.remove();dateInput.setAttribute('aria-label','تاريخ الانضمام');dateInput.title='';return;}
  if(!note){note=node('div',{class:'return-date-note','data-return-date-note':'1'});dateInput.after(note);}
- note.replaceChildren(node('span',{class:'return-date-badge'},'كفيل عائد · تاريخ الإدخال الشهري'));
+ note.replaceChildren(node('span',{class:'return-date-badge'},'تاريخ الإدخال الشهري'));
  if(reportedJoiningDate)note.append(node('span',{class:'return-date-reported'},'الانضمام في الرسالة: '+reportedJoiningDate+' (للمراجعة فقط)'));
  note.title='هذا تاريخ الإدخال الشهري (افتراضياً تاريخ الرجوع). تاريخ الانضمام الأصلي يُستخرج من سجل الكفالة التاريخي عند الحفظ ولا يُستبدل.';
  dateInput.setAttribute('aria-label','تاريخ الإدخال الشهري للكفيل العائد');
@@ -193,9 +196,9 @@ function renderBatch(records){
    const named=selector.match(NAME_SELECTOR);
    return named?sponsorDescendants.find(el=>el.getAttribute('name')===named[1])||null:null;
   };
-  const requiredSponsorFields=['#sponsorName','#fileNumber','#sponsorType','#entryDate','#entryNotes'];
+  const requiredSponsorFields=['#sponsorName','#fileNumber','#sponsorType','#entryDate','#returnDate','#mothersCount','#entryNotes'];
   const missingSponsorFields=requiredSponsorFields.filter(selector=>!sponsorField(selector));
-  if(sponsorCells.length!==6||missingSponsorFields.length)throw new Error('قالب الكفيل غير مطابق: الخلايا '+sponsorCells.length+'؛ الحقول الناقصة '+(missingSponsorFields.join('، ')||'لا يوجد')+'.');
+  if(sponsorCells.length!==SPONSOR_CELL_COUNT||missingSponsorFields.length)throw new Error('قالب الكفيل غير مطابق: الخلايا '+sponsorCells.length+'؛ الحقول الناقصة '+(missingSponsorFields.join('، ')||'لا يوجد')+'.');
   const assign=(cell,selector,key,value)=>{
    const descendants=[...cell.getElementsByTagName('*')];
    const el=selector.startsWith('#')?descendants.find(node=>node.id===selector.slice(1)):descendants.find(node=>node.getAttribute('name')===selector.match(NAME_SELECTOR)?.[1]);
@@ -212,23 +215,18 @@ function renderBatch(records){
   assign(sponsorCells[2],'#fileNumber','file',fields.file);
   assign(sponsorCells[2],'#sponsorType','type',fields.type);
   assign(sponsorCells[3],'#entryDate','date',fields.date);
-  assign(sponsorCells[4],'[name="entered_by"]','entered',fields.entered);
-  assign(sponsorCells[4],'[name="supervisor_name"]','supervisor',fields.supervisor);
-  assign(sponsorCells[5],'#entryNotes','notes',fields.notes);
+  assign(sponsorCells[4],'#returnDate','returnDate',fields.returnDate);
+  assign(sponsorCells[4],'#mothersCount','mothersCount',fields.mothersCount);
+  assign(sponsorCells[5],'[name="entered_by"]','entered',fields.entered);
+  assign(sponsorCells[5],'[name="supervisor_name"]','supervisor',fields.supervisor);
+  assign(sponsorCells[6],'#entryNotes','notes',fields.notes);
   sponsorCells.forEach(cleanIds);
-  const noteCell=sponsorCells[5];
-  // Collapsed for ordinary sponsors, open for returns; the inputs stay in the group either way.
-  const returnDetails=node('details',{class:'group-return','data-return-details':'1'});
-  returnDetails.append(node('summary',{class:'group-return-title'},'كفيل عائد؟'));
-  if(fields.returnDate||fields.mothersCount)returnDetails.open=true;
-  const returnDateField=node('input',{type:'date',class:'form-control form-control-sm mb-1','data-field':'returnDate',value:fields.returnDate||'','aria-label':'تاريخ الرجوع لهذا الكفيل'});
-  const mothersCountField=node('input',{type:'number',min:'1',max:'65535',step:'1',class:'form-control form-control-sm','data-field':'mothersCount',value:fields.mothersCount||'','aria-label':'عدد الأمهات عند الرجوع لهذا الكفيل',placeholder:'عدد الأمهات'});
-  const labelled=(text,input)=>{const wrap=node('label',{class:'group-return-field'});wrap.append(node('span',{},text),input);return wrap;};
-  returnDetails.append(labelled('تاريخ الرجوع',returnDateField),labelled('عدد الأمهات',mothersCountField));
+  const noteCell=sponsorCells[6];
+  const fieldIn=(cell,key)=>[...cell.getElementsByTagName('input')].find(el=>el.dataset.field===key);
+  const returnDateField=fieldIn(sponsorCells[4],'returnDate'),mothersCountField=fieldIn(sponsorCells[4],'mothersCount');
   const seq=sponsorCells[0].querySelector('.seq-badge');if(seq)seq.textContent=String(si+1);
-  sponsorCells[1].append(returnDetails);
   const groupDateInput=[...sponsorCells[3].getElementsByTagName('input')].find(el=>el.dataset.field==='date');
-  const refreshGroupReturnNote=()=>{const isReturn=returnFieldsFilled(returnDateField,mothersCountField);returnDetails.classList.toggle('is-return',isReturn);if(isReturn)returnDetails.open=true;syncReturnDateNote(groupDateInput,isReturn,p.reportedJoiningDate);};
+  const refreshGroupReturnNote=()=>{const isReturn=returnFieldsFilled(returnDateField,mothersCountField);sponsorCells[4].classList.toggle('is-return',isReturn);syncReturnDateNote(groupDateInput,isReturn,p.reportedJoiningDate);};
   returnDateField.addEventListener('input',refreshGroupReturnNote);mothersCountField.addEventListener('input',refreshGroupReturnNote);
   refreshGroupReturnNote();
   // Keep each sponsor's source totals as internal validation data; the visible
@@ -250,8 +248,8 @@ function renderBatch(records){
    services.dataset.field='services';services.value=String(child?.services??0);
    (child?.donations||[]).forEach(d=>{const frag=donationTemplate.content.cloneNode(true);const type=frag.querySelector('.donation-type'),value=frag.querySelector('.donation-amount');if(type)type.value=d.type||'';if(value)value.value=d.amount||'';row.querySelector('.donations').append(frag);});
    if(firstOfFamily){const mother=make(motherTemplate,'td');cleanIds(mother);mother.dataset.family=familyId;mother.querySelector('.mother-name').value=firstOfFamily.mother||'';mother.rowSpan=Math.max(1,firstOfFamily.count);row.prepend(mother);}
-   if(!groupRows.length)row.prepend(...sponsorCells.slice(0,4));
-   if(!groupRows.length)row.append(...sponsorCells.slice(4));
+   if(!groupRows.length)row.prepend(...sponsorCells.slice(0,LEADING_SPONSOR_CELLS));
+   if(!groupRows.length)row.append(...sponsorCells.slice(LEADING_SPONSOR_CELLS));
    tbody.append(row);groupRows.push(row);
    return row;
   };
@@ -384,14 +382,14 @@ if(registerBody){
   }else if(button.matches('.remove-orphan')){
    const related=rowsForFamily();if(related.length>1){
     const mother=row.querySelector('.mother-span-cell');if(mother&&related[1])related[1].prepend(mother);
-    if(groupRows()[0]===row){const sponsor=[...row.querySelectorAll('.sponsor-span-cell')],next=groupRows()[1];if(next){next.prepend(...sponsor.slice(0,4));next.append(...sponsor.slice(4));}}
+    if(groupRows()[0]===row){const sponsor=[...row.querySelectorAll('.sponsor-span-cell')],next=groupRows()[1];if(next){next.prepend(...sponsor.slice(0,LEADING_SPONSOR_CELLS));next.append(...sponsor.slice(LEADING_SPONSOR_CELLS));}}
     row.remove();refreshBatchRowspans(group);
    }
   }else if(button.matches('.remove-family')){
    const related=rowsForFamily();if(groupRows().length>related.length){
     const all=groupRows(),wasFirst=all[0]===related[0],sponsor=wasFirst?[...related[0].querySelectorAll('.sponsor-span-cell')]:[];
     related.forEach(r=>r.remove());
-    if(wasFirst){const next=groupRows()[0];if(next){next.prepend(...sponsor.slice(0,4));next.append(...sponsor.slice(4));}}
+    if(wasFirst){const next=groupRows()[0];if(next){next.prepend(...sponsor.slice(0,LEADING_SPONSOR_CELLS));next.append(...sponsor.slice(LEADING_SPONSOR_CELLS));}}
     refreshBatchRowspans(group);
    }
   }else if(button.matches('.add-donation')){

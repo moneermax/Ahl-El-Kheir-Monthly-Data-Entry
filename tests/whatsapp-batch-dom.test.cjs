@@ -72,12 +72,13 @@ const typeInto = (window, el, value) => { el.value = value; el.dispatchEvent(new
   assert.equal(window.document.querySelectorAll('#families .orphan-row').length, 1, 'Analyze alone does not change the form (nothing loaded or saved)');
   $('#whatsappApply').click();
   assert.equal($('#entryForm').dataset.batchMode, '1', 'three sponsors load in batch mode');
-  assert.equal($('#returnDetails').hidden, true, 'the single shared return box is hidden in batch mode');
 
   const groups = [...new Set($$('#families .orphan-row').map((r) => r.dataset.sponsorGroup))];
   assert.equal(groups.length, 3, 'one sponsor group per sponsor');
   const groupField = (g, key) => $$(`#families .orphan-row[data-sponsor-group="${g}"]`)[0].querySelector(`[data-field="${key}"]`);
   assert.deepEqual(groups.map((g) => groupField(g, 'returnDate').value), ['2026-12-18', '2026-12-15', ''], 'each group shows its own return date');
+  groups.forEach((g) => { const cell = groupField(g, 'returnDate').closest('td'); assert.ok(cell.classList.contains('return-cell') && cell.contains(groupField(g, 'mothersCount')), 'return date and mothers count share the return column of their own group'); assert.equal(cell.previousElementSibling, groupField(g, 'date').closest('td'), 'return column sits right after the joining-date column'); });
+  assert.equal($$('#returnDate').length + $$('#mothersCount').length, 0, 'batch groups carry no shared return-field ids');
   assert.deepEqual(groups.map((g) => groupField(g, 'mothersCount').value), ['1', '2', ''], 'each group shows its own mothers count');
   assert.deepEqual(groups.map((g) => groupField(g, 'date').value), ['2026-12-18', '2026-12-15', '2026-12-10'], 'entry date: return date for returns, message date for the ordinary sponsor; the joining date in the message is not used');
   const note = (g) => groupField(g, 'date').closest('td').querySelector('[data-return-date-note]');

@@ -5,7 +5,7 @@
  const $ = id => document.getElementById(id);
  const families=$('families'),donationTpl=$('donationTemplate'),motherTpl=$('motherCellTemplate'),orphanTpl=$('orphanRowTemplate');
  const sponsorCells=[...$('sponsorCellsTemplate').content.querySelector('tr').children].map(cell=>cell.cloneNode(true));
- const preCells=sponsorCells.slice(0,4),postCells=sponsorCells.slice(4);   // before the mother cell / after the amounts
+ const preCells=sponsorCells.slice(0,5),postCells=sponsorCells.slice(5);   // before the mother cell / after the amounts
  const q=sel=>sponsorCells.map(c=>c.querySelector(sel)).find(Boolean);
  const sponsorName=q('#sponsorName'),sponsorType=q('#sponsorType'),fileNumber=q('#fileNumber');
  const motherCells=new Map();
