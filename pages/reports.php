@@ -161,7 +161,7 @@ function mde_report_amount(mixed $value): string {
       <?php if ($i === 0): ?>
        <td class="grouped" rowspan="<?= $rowCount ?>"><?= $serial ?></td>
        <td class="grouped" rowspan="<?= $rowCount ?>"><?= mde_h($sponsor['sponsor_name']) ?></td>
-       <td class="grouped" rowspan="<?= $rowCount ?>"><?= mde_h(mde_report_date($sponsor['original_joining_date'] ?: $sponsor['entry_date'])) ?></td>
+       <td class="grouped" rowspan="<?= $rowCount ?>"><?= mde_h(mde_report_date($sponsor['return_date'] ? $sponsor['original_joining_date'] : ($sponsor['original_joining_date'] ?: $sponsor['entry_date']))) ?></td>
        <td class="grouped" rowspan="<?= $rowCount ?>"><?= mde_h(mde_report_date($sponsor['return_date'])) ?></td>
        <td class="grouped" rowspan="<?= $rowCount ?>"><?= $sponsor['mothers_count'] === null ? '' : (int) $sponsor['mothers_count'] ?></td>
       <?php endif; ?>
