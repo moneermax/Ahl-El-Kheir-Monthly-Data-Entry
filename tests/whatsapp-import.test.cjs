@@ -897,7 +897,7 @@ assert.ok(twoSponsorRecords.every(r => r.date === ''), 'the parser must not inve
 assert.ok(twoSponsorRecords.every(r => !r.unrecognizedLines.some(line => /سجا بلال|عبدالله بلال|ابراهيم علي|وجن مسعود|عثمان مسعود/u.test(line))), 'numbered orphan continuation lines must not remain in the unclassified warning');
 
 assert.ok(importSource.includes("function hasRequiredFields(record){return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0&&(!record.isReturn||(!!record.returnDate&&!!record.mothersCount));}"), 'ordinary sponsors can load without a parsed joining date while return messages require both explicit return fields');
-assert.ok(importSource.includes('تاريخ الانضمام غير موجود في الرسالة؛ أدخله يدوياً قبل الحفظ.'), 'missing joining dates must be called out after loading and not silently inferred');
+assert.ok(fs.readFileSync('assets/js/whatsapp-parser.js', 'utf8').includes('التاريخ غير محسوم؛ يلزم سياق سنة صالح أو تاريخ كامل'), 'missing joining dates must be called out and not silently inferred');
 
 
 const singleWordOrphansMessage = `الكفيل :بيان محمد السماني
