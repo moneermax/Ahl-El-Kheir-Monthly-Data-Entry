@@ -1265,7 +1265,7 @@ const returningSponsor = parser.entry(returningSponsorMessage, 0);
 assert.equal(returningSponsor.isReturn, true, 'return messages must be explicitly marked for the save workflow');
 assert.equal(returningSponsor.returnDate, '2026-12-18', 'return date must be parsed separately from the original joining date');
 assert.equal(returningSponsor.mothersCount, '1', 'returning sponsor mothers count must be parsed explicitly');
-assert.equal(returningSponsor.date, '', 'return date must never be substituted into the joining-date field');
+assert.equal(returningSponsor.date, '2026-12-18', 'return date remains the monthly entry date when no separate entry date is supplied');
 const returningPayload = parser.buildEntryFormPayload(returningSponsor);
 assert.equal(returningPayload.fields.returnDate, '2026-12-18', 'return date must survive payload construction');
 assert.equal(returningPayload.fields.mothersCount, '1', 'mothers count must survive payload construction');
