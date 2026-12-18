@@ -94,6 +94,10 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
                 if (count($distinctFiles) > 1) {
                     throw new InvalidArgumentException('يوجد أكثر من ملف مغادرة بهذا الاسم. أدخل رقم الملف لتحديد الكفيل العائد دون تخمين.');
                 }
+                if ($departureRows && $fileNumber === '') {
+                    $snapshotFile = trim((string) ($departureRows[0]['file_number_snapshot'] ?? ''));
+                    if ($snapshotFile !== '') $fileNumber = $snapshotFile;
+                }
             }
             if ($departureRows) {
                 $historyLookup = $pdo->prepare(
