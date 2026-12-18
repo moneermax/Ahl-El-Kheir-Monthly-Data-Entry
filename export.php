@@ -146,7 +146,7 @@ foreach ($sponsors as $sponsor) {
     $sponsorNote = implode("\n", array_keys($sponsorNotes));
     foreach ($sponsor['rows'] as $rowIndex => $row) {
         $newFlatRows[] = [
-            $serial, $sponsor['sponsor_name'], $dateText($sponsor['original_joining_date'] ?: $sponsor['entry_date']),
+            $serial, $sponsor['sponsor_name'], $dateText($sponsor['return_date'] ? $sponsor['original_joining_date'] : ($sponsor['original_joining_date'] ?: $sponsor['entry_date'])),
             $dateText($sponsor['return_date']), $sponsor['mothers_count'] === null ? '' : (int) $sponsor['mothers_count'],
             $row['mother_name'], $row['orphan_name'], (int) $row['sponsorship_amount'],
             (int) $row['services_amount'], $row['other_donation_types'], $row['other_donation_amounts'],
