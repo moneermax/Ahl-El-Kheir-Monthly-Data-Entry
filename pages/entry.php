@@ -97,6 +97,8 @@ if (!is_string($lastSavedSponsorName) || trim($lastSavedSponsorName) === '') {
 <form method="post" id="entryForm" class="card p-2 p-md-3">
 <input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
 <input type="hidden" name="batch_records" id="whatsappBatchPayload" value="">
+<input type="hidden" name="return_date" id="returnDate" value="">
+<input type="hidden" name="mothers_count" id="mothersCount" value="">
 <div id="entryDuplicateWarning" class="alert alert-warning border-warning border-2 py-2 mb-2" role="status" aria-live="polite" hidden></div>
 <?php if (is_string($lastSavedSponsorName) && trim($lastSavedSponsorName) !== ''): ?>
 <div class="alert alert-danger border-danger border-2 py-2 px-3 mb-2 fw-bold text-center" role="status" aria-live="polite">
