@@ -180,7 +180,7 @@ function mde_report_amount(mixed $value): string {
    <?php endforeach; ?>
    <?php if (!$sponsors): ?><tr><td colspan="13" class="text-center">لا توجد سجلات كفلاء جدد لهذا الشهر.</td></tr><?php endif; ?>
    </tbody>
-   <tfoot><tr class="table-success fw-bold"><th colspan="7" class="text-end">الإجمالي</th><th><?= mde_report_amount($newSponsorshipTotal) ?></th><th><?= mde_report_amount($newServicesTotal) ?></th><th colspan="6"></th></tr></tfoot>
+   <tfoot><tr class="table-success fw-bold"><th colspan="7" class="text-end">الإجمالي</th><th><?= mde_report_amount($newSponsorshipTotal) ?></th><th><?= mde_report_amount($newServicesTotal) ?></th><th colspan="4"></th></tr></tfoot>
   </table>
  </div>
 
