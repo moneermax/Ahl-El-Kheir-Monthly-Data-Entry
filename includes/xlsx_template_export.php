@@ -471,7 +471,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
-        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',14,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L','M'],[],['C','M'],['N']);
+        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',14,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L','M'],[],['C','M'],['F','N']);
         $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],[],['D'],['B']);
 
         $dashboardStats = [
