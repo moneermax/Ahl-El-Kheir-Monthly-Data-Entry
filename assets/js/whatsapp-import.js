@@ -69,6 +69,8 @@ function applyEntry(record) {
    }
    else if(field==='type') success=value?set($('#sponsorType'),value):true;
    else if(field==='date') {success=set($('#entryDate'),value);if(!value)clear($('#entryDate'));}
+   else if(field==='returnDate') success=set($('#returnDate'),value);
+   else if(field==='mothersCount') success=set($('#mothersCount'),value);
    else if(field==='entered') {success=value?choose($('#enteredBy'),value):false;if(!success)clearPerson($('#enteredBy'));}
    else if(field==='supervisor') {success=value?choose($('#supervisorName'),value):false;if(!success)clearPerson($('#supervisorName'));}
    else if(field==='notes') success=set($('#entryNotes'),value);
@@ -190,6 +192,9 @@ function renderBatch(records){
   assign(sponsorCells[5],'#entryNotes','notes',fields.notes);
   sponsorCells.forEach(cleanIds);
   const noteCell=sponsorCells[5];
+  const returnDateField=node('input',{type:'hidden','data-field':'returnDate',value:fields.returnDate||''});
+  const mothersCountField=node('input',{type:'hidden','data-field':'mothersCount',value:fields.mothersCount||''});
+  noteCell.append(returnDateField,mothersCountField);
   // Keep each sponsor's source totals as internal validation data; the visible
   // expected-total inputs remain the single shared controls in the totals bar.
   noteCell.dataset.sponsorTotals=groupId;
@@ -260,7 +265,7 @@ function collectBatch(){
    const mother=row.querySelector('.mother-span-cell');
    if(mother){const familyId=mother.dataset.family,related=rows.filter(r=>r.dataset.family===familyId);families.push({mother_name:mother.querySelector('.mother-name')?.value.trim()||'',orphans:related.map(r=>({name:r.querySelector('.orphan-name')?.value.trim()||'',amount:r.querySelector('.orphan-amount')?.value??'',services:r.querySelector('.orphan-services')?.value||'0',donations:[...r.querySelectorAll('.donation-row')].map(d=>({type:d.querySelector('.donation-type')?.value.trim()||'',amount:d.querySelector('.donation-amount')?.value||''}))}))});}
   });
-  result.push({sponsor_name:read('sponsor'),file_number:read('file'),sponsor_type:read('type'),entry_date:read('date'),entered_by:read('entered'),supervisor_name:read('supervisor'),notes:read('notes'),expected_sponsorship_total:totalBox?.querySelector('[data-field="expectedSponsorship"]')?.value||'',expected_services_total:totalBox?.querySelector('[data-field="expectedServices"]')?.value||'',families});
+  result.push({sponsor_name:read('sponsor'),file_number:read('file'),sponsor_type:read('type'),entry_date:read('date'),return_date:read('returnDate'),mothers_count:read('mothersCount'),entered_by:read('entered'),supervisor_name:read('supervisor'),notes:read('notes'),expected_sponsorship_total:totalBox?.querySelector('[data-field="expectedSponsorship"]')?.value||'',expected_services_total:totalBox?.querySelector('[data-field="expectedServices"]')?.value||'',families});
  });
  return result;
 }
@@ -269,7 +274,7 @@ if(!panel)return;
 const input=$('#whatsappMessage',panel),analyze=$('#whatsappAnalyze',panel),apply=$('#whatsappApply',panel),status=$('#whatsappStatus',panel),details=$('#whatsappDetails',panel);
 let records=[],pendingIndex=null;
 const storageKey='mdeWhatsappQueue:entry',pendingKey='mdeWhatsappPending:entry';
-function hasRequiredFields(record){return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0;}
+function hasRequiredFields(record){return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0&&(!record.returnDate||!!record.mothersCount)&&(!record.mothersCount||!!record.returnDate);}
 function render(){
  const valid=records.length>0&&records.every(hasRequiredFields);
  const missing=[];
