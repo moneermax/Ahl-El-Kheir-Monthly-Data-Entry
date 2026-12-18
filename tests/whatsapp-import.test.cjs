@@ -76,7 +76,7 @@ assert.ok(duplicateWarningSource.includes('فسيتخطاه الحفظ ولن ي
 assert.ok(duplicateWarningSource.includes('فسيُوقف الحفظ للمراجعة'), 'duplicate warning explains that differing amounts stop the save');
 assert.ok(entryPageSource.includes("$link['status'] === 'ended'"), 'historical monthly entries must reuse the sponsorship episode whose dates cover the entry');
 assert.ok(entryPageSource.includes('$futureLinks'), 'an earlier entry must not be attached to a later sponsorship episode');
-assert.doesNotMatch(entryPageSource, /(?:INSERT|UPDATE|DELETE)\\s+INTO?\\s+mde_sponsor_departures|recorded_end_date/, 'return lookup may read departure snapshots but must never mutate them or add a departure relationship');
+assert.doesNotMatch(entryPageSource, /(?:INSERT|UPDATE|DELETE)\s+INTO?\s+mde_sponsor_departures|recorded_end_date/, 'return lookup may read departure snapshots but must never mutate them or add a departure relationship');
 assert.ok(!reportPageSource.includes('duplicate_in_other_month') && !reportPageSource.includes('مكرر في شهر آخر'), 'cross-month departures are valid monthly records and must not be labeled as duplicates in the report');
 assert.ok(!exportSource.includes('duplicate_in_other_month') && !exportSource.includes('مكرر في شهر آخر'), 'downloaded reports must preserve valid cross-month departure rows without duplicate warnings');
 assert.ok(exportSource.includes('$departures = $departureStmt->fetchAll();') && !exportSource.includes('مكرر في شهر آخر'), 'XLSX/CSV/PDF exports must preserve monthly departure rows without injecting cross-month duplicate text');
