@@ -80,41 +80,46 @@ $lastSavedSponsorName = $pdo->query(
 )->fetchColumn();
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
- <h1 class="h3 mb-0">إدخال كفالة جديدة</h1><span class="badge text-bg-secondary">المبالغ بالجنيه السوداني</span>
-</div>
-<?php if ($error): ?><div class="alert alert-danger"><?= mde_h($error) ?></div><?php endif; ?>
+<link rel="stylesheet" href="assets/css/entry.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/entry.css') ?>">
+<div class="entry-page">
+<header class="entry-head">
+ <div>
+  <h1 class="entry-title">إدخال كفالة جديدة</h1>
+  <p class="entry-subtitle">الصق رسالة واتساب أو أدخل الكفيل يدوياً، راجع البيانات، ثم احفظ.</p>
+ </div>
+ <div class="entry-head-meta">
+  <?php if (is_string($lastSavedSponsorName) && trim($lastSavedSponsorName) !== ''): ?>
+  <div class="last-sponsor-chip" role="status" aria-live="polite">
+   <span class="last-sponsor-label">آخر كفيل جديد تم تسجيله</span>
+   <span class="last-sponsor-name"><?= mde_h($lastSavedSponsorName) ?></span>
+  </div>
+  <?php endif; ?>
+  <span class="currency-chip">المبالغ بالجنيه السوداني</span>
+ </div>
+</header>
+<?php if ($error): ?><div class="alert alert-danger entry-error"><strong>لم يتم الحفظ:</strong> <?= mde_h($error) ?></div><?php endif; ?>
 <?php $whatsappImportProfile = 'entry'; require __DIR__ . '/../includes/whatsapp_import.php'; ?>
-<section class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2" id="whatsappBatchEditor" hidden>
- <div class="small text-muted">وضع الدفعة: راجع كل كفيل في الجدول نفسه؛ الحفظ يتم لجميع الكفلاء معاً.</div>
- <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary btn-sm" id="whatsappBatchCancel">العودة للإدخال الفردي</button><button type="submit" class="btn btn-success px-4" id="whatsappBatchSave">حفظ جميع الكفلاء معاً</button></div>
+<section class="batch-banner" id="whatsappBatchEditor" hidden>
+ <div><strong>وضع الدفعة</strong> <span>راجع كل كفيل في صفه الخاص؛ يتم حفظ جميع الكفلاء معاً أو لا يُحفظ أي منهم.</span></div>
+ <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary btn-sm" id="whatsappBatchCancel">العودة للإدخال الفردي</button><button type="submit" class="btn btn-success btn-sm px-3" id="whatsappBatchSave">حفظ جميع الكفلاء معاً</button></div>
 </section>
-<form method="post" id="entryForm" class="card p-2 p-md-3">
+<form method="post" id="entryForm" class="entry-card">
 <input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
 <input type="hidden" name="batch_records" id="whatsappBatchPayload" value="">
-<div class="row g-2 align-items-end border rounded bg-light p-2 mx-0 mb-2" id="returnDetails">
- <div class="col-md-4"><label class="form-label mb-1" for="returnDate">تاريخ الرجوع (للكفيل العائد)</label><input type="date" class="form-control form-control-sm" name="return_date" id="returnDate" value=""></div>
- <div class="col-md-4"><label class="form-label mb-1" for="mothersCount">عدد الأمهات عند الرجوع</label><input type="number" min="1" max="65535" step="1" class="form-control form-control-sm" name="mothers_count" id="mothersCount" value="" placeholder="يُملأ من رسالة واتساب"></div>
- <div class="col-md-4 small text-muted">اترك الحقلين فارغين للكفيل الجديد. عند تسجيل عودة، أدخل التاريخ والعدد معاً؛ سيُحفظان منفصلين عن تاريخ الانضمام.</div>
+<div class="return-panel" id="returnDetails">
+ <div class="return-panel-title">كفيل عائد؟ <span>اتركهما فارغين للكفيل الجديد</span></div>
+ <div class="return-panel-field"><label for="returnDate">تاريخ الرجوع</label><input type="date" class="form-control form-control-sm" name="return_date" id="returnDate" value=""></div>
+ <div class="return-panel-field"><label for="mothersCount">عدد الأمهات</label><input type="number" min="1" max="65535" step="1" class="form-control form-control-sm" name="mothers_count" id="mothersCount" value="" placeholder="مثال: 2"></div>
 </div>
 <div id="entryDuplicateWarning" class="alert alert-warning border-warning border-2 py-2 mb-2" role="status" aria-live="polite" hidden></div>
-<?php if (is_string($lastSavedSponsorName) && trim($lastSavedSponsorName) !== ''): ?>
-<div class="alert alert-danger border-danger border-2 py-2 px-3 mb-2 fw-bold text-center" role="status" aria-live="polite">
- <span>آخر كفيل جديد تم تسجيله:</span>
- <span class="fs-5"><?= mde_h($lastSavedSponsorName) ?></span>
-</div>
-<?php endif; ?>
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
- <h2 class="h5 mb-0">سجل الكفالة — كفيل ← أم ← يتيم</h2>
- <div class="d-flex gap-2 flex-wrap">
-  <span class="badge text-bg-light border">كفيل واحد لكل عملية إدخال</span>
-  <button type="button" class="btn btn-outline-success btn-sm" id="addFamily">إضافة أم</button>
- </div>
+<div class="register-head">
+ <h2 class="register-title">سجل الكفالة <span>كفيل ← أم ← يتيم</span></h2>
+ <button type="button" class="btn btn-outline-success btn-sm" id="addFamily">+ إضافة أم</button>
 </div>
 
 <div class="entry-register-wrap">
 <table class="entry-register" id="entryRegister">
- <colgroup><col style="width:2.5%"><col style="width:12.5%"><col style="width:7.5%"><col style="width:8.5%"><col style="width:10.5%"><col style="width:14%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:14%"><col style="width:9%"><col style="width:8.5%"></colgroup>
+ <colgroup><col style="width:2.5%"><col style="width:14%"><col style="width:7%"><col style="width:8.5%"><col style="width:11%"><col style="width:13%"><col style="width:7%"><col style="width:6.5%"><col style="width:11%"><col style="width:9.5%"><col style="width:10%"></colgroup>
  <thead>
   <tr>
    <th class="h-sponsor">#</th><th class="h-sponsor">الكفيل</th><th class="h-sponsor">الملف / النوع</th><th class="h-sponsor">تاريخ الانضمام</th>
@@ -128,9 +133,8 @@ $lastSavedSponsorName = $pdo->query(
 </table>
 </div>
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 my-2">
-
- <button type="button" class="btn btn-outline-success btn-sm" id="addFamilyBottom">إضافة أم أخرى</button>
+<div class="register-foot">
+ <button type="button" class="btn btn-link btn-sm" id="addFamilyBottom">+ إضافة أم أخرى</button>
 </div>
 
 <div class="totals-bar" id="totalsBar">
@@ -138,31 +142,31 @@ $lastSavedSponsorName = $pdo->query(
  <div class="totals-field"><label class="form-label" for="expectedServices">إجمالي الخدمات الوارد</label><input type="number" min="0" step="1" class="form-control form-control-sm" id="expectedServices" name="expected_services_total" placeholder="اختياري"></div>
  <div class="totals-actual"><div class="small text-secondary">الموزع حالياً</div><div class="fw-bold">الكفالة: <span id="actualSponsorship">0</span> · الخدمات: <span id="actualServices">0</span></div></div>
  <div class="totals-status" id="amountCheck" aria-live="polite">يمكنك ترك الإجماليين فارغين إذا لم يرد إجمالي مشترك في المصدر.</div>
- <button class="btn btn-success px-4" type="submit">حفظ البيانات</button>
+ <button class="btn btn-success px-4 totals-save" type="submit">حفظ البيانات</button>
 </div>
 </form>
+</div>
 
 <template id="sponsorCellsTemplate">
  <table><tbody><tr>
- <td class="sponsor-span-cell seq-cell"><span class="fw-bold" title="يُحدَّد الرقم التسلسلي في التقرير الشهري">—</span></td>
+ <td class="sponsor-span-cell seq-cell"><span class="seq-badge" title="يُحدَّد الرقم التسلسلي في التقرير الشهري">1</span></td>
  <td class="sponsor-span-cell">
-  <input class="form-control form-control-sm" name="sponsor_name" id="sponsorName" maxlength="255" placeholder="اسم الكفيل" aria-label="اسم الكفيل" required>
-  <div class="form-text">اكتب اسم الكفيل مباشرة. إذا كان الاسم مسجلاً لأكثر من كفيل، أدخل رقم الملف لتمييز السجل الصحيح.</div>
+  <input class="form-control form-control-sm" name="sponsor_name" id="sponsorName" maxlength="255" placeholder="اسم الكفيل" aria-label="اسم الكفيل" title="إذا كان الاسم مسجلاً لأكثر من كفيل، أدخل رقم الملف لتمييز السجل الصحيح." required>
  </td>
  <td class="sponsor-span-cell">
   <input class="form-control form-control-sm mb-1" name="file_number" id="fileNumber" maxlength="100" placeholder="رقم الملف" aria-label="رقم الملف (إن وجد)">
-  <select class="form-select form-select-sm" name="sponsor_type" id="sponsorType" aria-label="نوع الكفيل"><option value="">تلقائي للكفيل المسجل</option><option value="individual">فردي</option><option value="tree">🌳 شجرة</option></select>
+  <select class="form-select form-select-sm" name="sponsor_type" id="sponsorType" aria-label="نوع الكفيل"><option value="" title="تلقائي للكفيل المسجل">تلقائي</option><option value="individual">فردي</option><option value="tree">🌳 شجرة</option></select>
  </td>
  <td class="sponsor-span-cell"><input type="date" class="form-control form-control-sm date-input" name="entry_date" id="entryDate" aria-label="تاريخ الانضمام" required value="<?= date('Y-m-d') ?>"></td>
  <td class="sponsor-span-cell">
   <div class="personnel-option-editor" data-personnel-role="operator">
    <?php mde_person_dropdown('enteredBy', 'entered_by', $mdeEnteredByOptions, 'بواسطة', '', true); ?>
-   <div class="input-group input-group-sm mt-1"><input type="text" class="form-control" maxlength="190" placeholder="إضافة اسم موظف" aria-label="اسم موظف جديد" data-personnel-new-input><button type="button" class="btn btn-outline-primary" data-personnel-add>إضافة</button></div>
+   <details class="personnel-add"><summary>+ اسم جديد</summary><div class="input-group input-group-sm mt-1"><input type="text" class="form-control" maxlength="190" placeholder="إضافة اسم موظف" aria-label="اسم موظف جديد" data-personnel-new-input><button type="button" class="btn btn-outline-primary" data-personnel-add>إضافة</button></div></details>
    <div class="small text-muted" data-personnel-status aria-live="polite"></div>
   </div>
   <div class="personnel-option-editor mt-1" data-personnel-role="supervisor">
    <?php mde_person_dropdown('supervisorName', 'supervisor_name', $mdeSupervisorOptions, 'المشرف', '', true); ?>
-   <div class="input-group input-group-sm mt-1"><input type="text" class="form-control" maxlength="190" placeholder="إضافة اسم مشرف" aria-label="اسم مشرف جديد" data-personnel-new-input><button type="button" class="btn btn-outline-primary" data-personnel-add>إضافة</button></div>
+   <details class="personnel-add"><summary>+ اسم جديد</summary><div class="input-group input-group-sm mt-1"><input type="text" class="form-control" maxlength="190" placeholder="إضافة اسم مشرف" aria-label="اسم مشرف جديد" data-personnel-new-input><button type="button" class="btn btn-outline-primary" data-personnel-add>إضافة</button></div></details>
    <div class="small text-muted" data-personnel-status aria-live="polite"></div>
   </div>
  </td>

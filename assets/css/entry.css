@@ -1,0 +1,122 @@
+/* Entry page (pages/entry.php). Scoped under .entry-page so other pages keep their look.
+   Layout hooks used by JavaScript (ids, names, .orphan-row, .sponsor-span-cell, ...) are unchanged. */
+.entry-page{
+  --c-brand:#173b35;--c-accent:#1f7a55;--c-accent-soft:#e8f3ed;
+  --c-ink:#1f2d3a;--c-muted:#6b7a86;--c-line:#e2e8ec;--c-line-strong:#cbd6dc;
+  --c-surface:#fff;--c-sponsor:#f6faf7;--c-mother:#f3f7fb;
+  --c-return:#9a5b00;--c-return-bg:#fff7e6;--c-return-line:#f0d49a;
+  max-width:1680px;margin:0 auto;color:var(--c-ink)
+}
+
+/* ---------- Header ---------- */
+.entry-page .entry-head{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.entry-page .entry-title{font-size:1.55rem;font-weight:700;margin:0;color:var(--c-brand)}
+.entry-page .entry-subtitle{margin:.15rem 0 0;color:var(--c-muted);font-size:.9rem}
+.entry-page .entry-head-meta{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.entry-page .last-sponsor-chip{display:flex;flex-direction:column;line-height:1.25;background:var(--c-surface);border:1px solid var(--c-line);border-inline-start:4px solid var(--c-accent);border-radius:.6rem;padding:.4rem .8rem}
+.entry-page .last-sponsor-label{font-size:.72rem;color:var(--c-muted)}
+.entry-page .last-sponsor-name{font-size:1rem;font-weight:700;color:var(--c-brand)}
+.entry-page .currency-chip{font-size:.75rem;color:var(--c-muted);background:#eef1f3;border-radius:999px;padding:.3rem .75rem}
+.entry-page .entry-error{border-radius:.6rem}
+
+/* ---------- WhatsApp import card ---------- */
+.entry-page [data-whatsapp-import]{border:1px solid var(--c-line)!important;border-radius:.8rem;padding:1rem 1.1rem!important;margin-bottom:1rem!important;box-shadow:none}
+.entry-page [data-whatsapp-import] h2{font-size:1.05rem;font-weight:700;color:var(--c-brand)}
+.entry-page [data-whatsapp-import] .fs-4{font-size:1.15rem!important}
+.entry-page #whatsappMessage{border-radius:.6rem;border-color:var(--c-line-strong);min-height:5.5rem;font-size:.9rem;background:#fbfcfd}
+.entry-page #whatsappMessage:focus{background:#fff}
+.entry-page #whatsappDetails:not(:empty){background:#f4f7f9;border-radius:.5rem;padding:.5rem .7rem;color:#38505f;line-height:1.7}
+.entry-page #whatsappStatus:not(:empty){font-weight:600}
+
+/* ---------- Main card ---------- */
+.entry-page .entry-card{background:var(--c-surface);border:1px solid var(--c-line);border-radius:.8rem;padding:1rem;box-shadow:0 2px 10px #172b3a0a}
+.entry-page .batch-banner{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;background:#eef5ff;border:1px solid #cfe0f7;color:#1e3a5f;border-radius:.6rem;padding:.55rem .8rem;margin-bottom:.75rem;font-size:.85rem}
+.entry-page .batch-banner span{color:#4a6583}
+
+/* Single-sponsor return fields */
+.entry-page .return-panel{display:flex;align-items:flex-end;gap:.75rem;flex-wrap:wrap;background:var(--c-return-bg);border:1px solid var(--c-return-line);border-radius:.6rem;padding:.55rem .8rem;margin-bottom:.75rem}
+.entry-page .return-panel[hidden]{display:none}
+.entry-page .return-panel-title{font-weight:700;color:var(--c-return);font-size:.9rem;margin-inline-end:auto;align-self:center}
+.entry-page .return-panel-title span{display:block;font-weight:400;font-size:.75rem;color:#8a6a35}
+.entry-page .return-panel-field{display:flex;flex-direction:column;gap:.15rem;min-width:170px}
+.entry-page .return-panel-field label{font-size:.75rem;color:#7a5a20;font-weight:600}
+
+/* Duplicate warning keeps its content, calmer frame */
+.entry-page #entryDuplicateWarning{border-width:1px!important;border-inline-start-width:4px!important;border-radius:.6rem}
+
+/* ---------- Register heading ---------- */
+.entry-page .register-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin:.25rem 0 .6rem}
+.entry-page .register-title{font-size:1.05rem;font-weight:700;margin:0;color:var(--c-brand)}
+.entry-page .register-title span{font-size:.8rem;font-weight:500;color:var(--c-muted);margin-inline-start:.4rem}
+.entry-page .register-foot{display:flex;justify-content:flex-start;margin:.35rem 0 .75rem}
+.entry-page .register-foot .btn-link{color:var(--c-accent);text-decoration:none;font-weight:600}
+
+/* ---------- Register table ---------- */
+.entry-page .entry-register-wrap{border:1px solid var(--c-line);border-radius:.6rem}
+.entry-page .entry-register{font-size:.8rem}
+.entry-page .entry-register th,.entry-page .entry-register td{border-color:var(--c-line)}
+.entry-page .entry-register thead th{background:#f7f9fa!important;color:#3d4f5c;font-size:.75rem;font-weight:700;padding:.55rem .25rem;border-bottom:2px solid var(--c-line-strong)}
+.entry-page .entry-register thead th.h-sponsor{box-shadow:inset 0 3px 0 var(--c-accent)}
+.entry-page .entry-register thead th.h-mother{box-shadow:inset 0 3px 0 #4a7fb5}
+.entry-page .entry-register thead th.h-orphan{box-shadow:inset 0 3px 0 #9aa7b1}
+.entry-page .entry-register td{padding:.35rem}
+.entry-page .entry-register .sponsor-span-cell{background:var(--c-sponsor)}
+.entry-page .entry-register .mother-span-cell{background:var(--c-mother)}
+/* A clear line where each sponsor group starts */
+.entry-page .entry-register tbody tr:has(> td.sponsor-span-cell) > td{border-top:3px solid var(--c-line-strong)}
+.entry-page .entry-register tbody tr:first-child > td{border-top-width:1px}
+.entry-page .entry-register .form-control,.entry-page .entry-register .form-select{font-size:.8rem;min-height:31px;border-color:#d5dde2;border-radius:.4rem}
+.entry-page .entry-register .form-control:focus,.entry-page .entry-register .form-select:focus{border-color:var(--c-accent);box-shadow:0 0 0 .15rem #1f7a5526}
+.entry-page .entry-register .seq-cell{vertical-align:top;padding-top:.6rem}
+.entry-page .seq-badge{display:inline-flex;align-items:center;justify-content:center;min-width:1.7rem;height:1.7rem;border-radius:999px;background:var(--c-brand);color:#fff;font-weight:700;font-size:.8rem}
+.entry-page .entry-register .orphan-amount,.entry-page .entry-register .orphan-services{font-variant-numeric:tabular-nums;font-weight:600}
+.entry-page .entry-register .btn-outline-danger{border-color:#f1c5c5;color:#c0392b}
+.entry-page .entry-register .btn-outline-danger:hover{background:#c0392b;color:#fff}
+.entry-page .entry-register .add-orphan,.entry-page .entry-register .add-donation{border-style:dashed}
+.entry-page .entry-register .add-donation{color:var(--c-muted);border-color:#cfd8de;background:transparent}
+
+/* Operator / supervisor: list first, "new name" behind a small toggle */
+.entry-page .personnel-option-editor + .personnel-option-editor{margin-top:.4rem!important}
+.entry-page .personnel-add summary{list-style:none;cursor:pointer;font-size:.72rem;color:var(--c-accent);margin-top:.2rem;width:max-content}
+.entry-page .personnel-add summary::-webkit-details-marker{display:none}
+.entry-page .personnel-add[open] summary{color:var(--c-muted)}
+.entry-page [data-personnel-status]:empty{display:none}
+
+/* Per-sponsor return fields inside a batch group */
+.entry-page .group-return{margin-top:.5rem;background:var(--c-return-bg);border:1px solid var(--c-return-line);border-radius:.5rem;padding:.4rem .45rem}
+.entry-page .group-return-title{font-size:.72rem;font-weight:700;color:var(--c-return);margin-bottom:.25rem}
+.entry-page .group-return-field{display:block;margin:0}
+.entry-page .group-return-field + .group-return-field{margin-top:.3rem}
+.entry-page .group-return-field > span{display:block;font-size:.68rem;color:#7a5a20;font-weight:600;margin-bottom:.1rem}
+.entry-page .group-return .form-control{margin:0!important;background:#fff}
+
+/* Note under the date cell for a returning sponsor */
+.entry-page .return-date-note{margin-top:.3rem;display:flex;flex-direction:column;gap:.2rem;cursor:help}
+.entry-page .return-date-badge{display:inline-block;background:var(--c-return-bg);border:1px solid var(--c-return-line);color:var(--c-return);border-radius:.4rem;font-size:.68rem;font-weight:700;padding:.15rem .35rem;line-height:1.35}
+.entry-page .return-date-reported{font-size:.68rem;color:var(--c-muted);line-height:1.35}
+
+/* Per-sponsor allocation check in batch mode */
+.entry-page [data-sponsor-check]{font-size:.72rem!important;color:var(--c-muted);background:#f4f7f9;border-radius:.4rem;padding:.25rem .35rem}
+.entry-page [data-sponsor-check].text-danger{background:#fdecec;color:#b42318!important}
+.entry-page [data-add-batch-family]{border-style:dashed;width:100%}
+
+.entry-page .entry-register tfoot th{background:#f7f9fa;font-size:.82rem;padding:.5rem .35rem}
+
+/* ---------- Sticky totals bar ---------- */
+.entry-page .totals-bar{background:#fff;border:1px solid var(--c-line);border-radius:.8rem;box-shadow:0 -6px 18px #172b3a14;padding:.7rem 1rem;align-items:center}
+.entry-page .totals-bar .form-label{font-size:.72rem;color:var(--c-muted);font-weight:600}
+.entry-page .totals-actual{background:#f4f7f9;border-radius:.5rem;padding:.35rem .7rem}
+.entry-page .totals-save{font-weight:700;border-radius:.6rem;padding:.55rem 1.6rem;background:var(--c-accent);border-color:var(--c-accent)}
+.entry-page .totals-save:hover{background:var(--c-brand);border-color:var(--c-brand)}
+
+/* Batch mode: mother buttons belong to each sponsor group, not the page */
+.entry-page form[data-batch-mode="1"] #addFamily,.entry-page form[data-batch-mode="1"] #addFamilyBottom{display:none}
+/* Ordinary groups keep the return fields folded away */
+.entry-page details.group-return:not([open]){background:transparent;border-style:dashed;padding:.2rem .45rem}
+.entry-page details.group-return:not([open]) .group-return-title{margin:0;color:var(--c-muted);font-weight:600}
+.entry-page details.group-return summary{cursor:pointer;list-style:none}
+.entry-page details.group-return summary::-webkit-details-marker{display:none}
+.entry-page details.group-return summary::before{content:'＋ ';font-weight:400}
+.entry-page details.group-return[open] summary::before{content:'– '}
+.entry-page details.group-return.is-return summary::before{content:'↩ '}
+.entry-page .entry-register select.form-select{padding-left:1.5rem;background-position:left .35rem center}

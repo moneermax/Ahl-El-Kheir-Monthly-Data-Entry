@@ -140,10 +140,10 @@ function syncReturnDateNote(dateInput,isReturn,reportedJoiningDate=''){
  const cell=dateInput.closest('td')||dateInput.parentElement;if(!cell)return;
  let note=cell.querySelector('[data-return-date-note]');
  if(!isReturn){if(note)note.remove();dateInput.setAttribute('aria-label','تاريخ الانضمام');dateInput.title='';return;}
- if(!note){note=node('div',{class:'small text-primary mt-1','data-return-date-note':'1'});dateInput.after(note);}
- const parts=['كفيل عائد: هذا تاريخ الإدخال الشهري (افتراضياً تاريخ الرجوع).','تاريخ الانضمام الأصلي يُستخرج من سجل الكفالة التاريخي عند الحفظ ولا يُستبدل.'];
- if(reportedJoiningDate)parts.push('تاريخ الانضمام الوارد في الرسالة: '+reportedJoiningDate+' (للمراجعة فقط).');
- note.textContent=parts.join(' ');
+ if(!note){note=node('div',{class:'return-date-note','data-return-date-note':'1'});dateInput.after(note);}
+ note.replaceChildren(node('span',{class:'return-date-badge'},'كفيل عائد · تاريخ الإدخال الشهري'));
+ if(reportedJoiningDate)note.append(node('span',{class:'return-date-reported'},'الانضمام في الرسالة: '+reportedJoiningDate+' (للمراجعة فقط)'));
+ note.title='هذا تاريخ الإدخال الشهري (افتراضياً تاريخ الرجوع). تاريخ الانضمام الأصلي يُستخرج من سجل الكفالة التاريخي عند الحفظ ولا يُستبدل.';
  dateInput.setAttribute('aria-label','تاريخ الإدخال الشهري للكفيل العائد');
  dateInput.title='تاريخ الإدخال الشهري للكفيل العائد';
 }
@@ -156,11 +156,13 @@ function showBatchForm(show){
   if(editor.parentElement!==form)form.insertBefore(editor,$('#entryRegister').closest('.entry-register-wrap'));
   editor.hidden=false;
   if(sharedReturnDetails)sharedReturnDetails.hidden=true;
+  const bottomSave=form.querySelector('.totals-save');if(bottomSave)bottomSave.textContent='حفظ جميع الكفلاء معاً';
   form.dataset.batchMode='1';
  }else{
   const wasBatch=form.dataset.batchMode==='1';
   editor.hidden=true;
   if(sharedReturnDetails)sharedReturnDetails.hidden=false;
+  const bottomSave=form.querySelector('.totals-save');if(bottomSave)bottomSave.textContent='حفظ البيانات';
   form.dataset.batchMode='0';
   if(wasBatch){
    window.mdeResetSingleRegister?.();
@@ -215,14 +217,18 @@ function renderBatch(records){
   assign(sponsorCells[5],'#entryNotes','notes',fields.notes);
   sponsorCells.forEach(cleanIds);
   const noteCell=sponsorCells[5];
-  const returnDetails=node('div',{class:'border rounded bg-light p-1 mt-2','data-return-details':'1'});
-  returnDetails.append(node('label',{class:'small d-block mb-0 fw-semibold'},'بيانات الرجوع لهذا الكفيل'));
+  // Collapsed for ordinary sponsors, open for returns; the inputs stay in the group either way.
+  const returnDetails=node('details',{class:'group-return','data-return-details':'1'});
+  returnDetails.append(node('summary',{class:'group-return-title'},'كفيل عائد؟'));
+  if(fields.returnDate||fields.mothersCount)returnDetails.open=true;
   const returnDateField=node('input',{type:'date',class:'form-control form-control-sm mb-1','data-field':'returnDate',value:fields.returnDate||'','aria-label':'تاريخ الرجوع لهذا الكفيل'});
   const mothersCountField=node('input',{type:'number',min:'1',max:'65535',step:'1',class:'form-control form-control-sm','data-field':'mothersCount',value:fields.mothersCount||'','aria-label':'عدد الأمهات عند الرجوع لهذا الكفيل',placeholder:'عدد الأمهات'});
-  returnDetails.append(returnDateField,mothersCountField);
+  const labelled=(text,input)=>{const wrap=node('label',{class:'group-return-field'});wrap.append(node('span',{},text),input);return wrap;};
+  returnDetails.append(labelled('تاريخ الرجوع',returnDateField),labelled('عدد الأمهات',mothersCountField));
+  const seq=sponsorCells[0].querySelector('.seq-badge');if(seq)seq.textContent=String(si+1);
   sponsorCells[1].append(returnDetails);
   const groupDateInput=[...sponsorCells[3].getElementsByTagName('input')].find(el=>el.dataset.field==='date');
-  const refreshGroupReturnNote=()=>syncReturnDateNote(groupDateInput,returnFieldsFilled(returnDateField,mothersCountField),p.reportedJoiningDate);
+  const refreshGroupReturnNote=()=>{const isReturn=returnFieldsFilled(returnDateField,mothersCountField);returnDetails.classList.toggle('is-return',isReturn);if(isReturn)returnDetails.open=true;syncReturnDateNote(groupDateInput,isReturn,p.reportedJoiningDate);};
   returnDateField.addEventListener('input',refreshGroupReturnNote);mothersCountField.addEventListener('input',refreshGroupReturnNote);
   refreshGroupReturnNote();
   // Keep each sponsor's source totals as internal validation data; the visible

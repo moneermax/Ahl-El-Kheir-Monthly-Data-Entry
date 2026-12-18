@@ -92,7 +92,7 @@ function postBatch(array $records): string
 }
 function errorText(string $html): string
 {
-    return preg_match('/<div class="alert alert-danger">(.*?)<\/div>/su', $html, $m) ? html_entity_decode(trim($m[1])) : '';
+    return preg_match('/<div class="alert alert-danger[^"]*">(.*?)<\/div>/su', $html, $m) ? html_entity_decode(trim(strip_tags($m[1]))) : '';
 }
 function counts(PDO $pdo): array
 {
