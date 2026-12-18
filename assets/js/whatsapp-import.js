@@ -385,7 +385,7 @@ if(batchForm)batchForm.addEventListener('submit',event=>{
   if(!r.sponsor_name)problems.push('اسم الكفيل '+(i+1));
   if(!r.entry_date)problems.push('تاريخ الانضمام للكفيل '+(i+1));
   const hasReturn=!!r.return_date||!!r.mothers_count;
-  if(hasReturn&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(r.return_date)||!Number.isSafeInteger(Number(r.mothers_count))||Number(r.mothers_count)<1))problems.push('تاريخ الرجوع وعدد الأمهات للكفيل '+(i+1));
+  if(hasReturn&&(!/^\d{4}-\d{2}-\d{2}$/.test(r.return_date)||!Number.isSafeInteger(Number(r.mothers_count))||Number(r.mothers_count)<1))problems.push('تاريخ الرجوع وعدد الأمهات للكفيل '+(i+1));
   if(!r.families.length||r.families.some(f=>!f.mother_name||!f.orphans.length||f.orphans.some(o=>!o.name||o.amount===''||!Number.isSafeInteger(Number(o.amount))||Number(o.amount)<0||!Number.isSafeInteger(Number(o.services))||Number(o.services)<0)))problems.push('بيانات الأسرة أو المبالغ للكفيل '+(i+1));
   const totalS=r.families.reduce((n,f)=>n+f.orphans.reduce((x,o)=>x+Number(o.amount||0),0),0);
   const totalV=r.families.reduce((n,f)=>n+f.orphans.reduce((x,o)=>x+Number(o.services||0),0),0);
