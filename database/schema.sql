@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS mde_sponsors (
     phone VARCHAR(50) NULL,
     address VARCHAR(500) NULL,
     notes TEXT NULL,
+    original_joining_date DATE NULL,
+    return_date DATE NULL,
+    mothers_count SMALLINT UNSIGNED NULL,
     is_active TINYINT(1) NOT NULL DEFAULT 1,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -148,6 +151,19 @@ CREATE TABLE IF NOT EXISTS mde_sponsor_departures (
     KEY idx_mde_departures_name_date (sponsor_name_snapshot, departure_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Metadata-only record for a return whose prior departure cannot be linked to a sponsor master.
+CREATE TABLE IF NOT EXISTS mde_sponsor_return_archives (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    sponsor_name_snapshot VARCHAR(255) NOT NULL,
+    file_number_snapshot VARCHAR(100) NULL,
+    original_joining_date DATE NULL,
+    return_date DATE NOT NULL,
+    mothers_count SMALLINT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_mde_return_archives_name_date (sponsor_name_snapshot, return_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Stores before/after snapshots for corrections made through the data-management page.
 CREATE TABLE IF NOT EXISTS mde_change_log (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -180,4 +196,4 @@ CREATE TABLE IF NOT EXISTS mde_schema_version (
     PRIMARY KEY (version)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT IGNORE INTO mde_schema_version (version) VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11), (12), (13), (14);
+INSERT IGNORE INTO mde_schema_version (version) VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10), (11), (12), (13), (14), (15);
