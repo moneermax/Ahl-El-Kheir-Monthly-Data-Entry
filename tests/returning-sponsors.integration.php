@@ -284,15 +284,15 @@ foreach ($sheet->getElementsByTagName('c') as $c) {
 $saraRow = null;
 foreach ($cells as $ref => $value) if ($value === 'سارة علي حسن' && preg_match('/^B(\d+)$/', $ref, $m)) $saraRow = $m[1];
 $serial = static fn(string $d): string => (string) ((new DateTimeImmutable($d))->diff(new DateTimeImmutable('1899-12-30'))->days);
-check($saraRow !== null && ($cells['C' . $saraRow] ?? '') === $serial('2023-01-10') && ($cells['M' . $saraRow] ?? '') === $serial('2026-12-18') && ($cells['N' . $saraRow] ?? '') === '3', '14. XLSX: joining date in C, return date in M, mothers count in N');
-check(($cells['M3'] ?? '') === 'تاريخ الرجوع' && ($cells['N3'] ?? '') === 'عدد الأمهات', '14. XLSX: return headers present, template columns A–L kept');
+check($saraRow !== null && ($cells['C' . $saraRow] ?? '') === $serial('2023-01-10') && ($cells['M' . $saraRow] ?? '') === $serial('2026-12-18') && ($cells['N' . $saraRow] ?? '') === '3' && ($cells['O' . $saraRow] ?? '') === '3001', '14. XLSX: joining date in C, return date in M, mothers count in N, file number in O');
+check(($cells['M3'] ?? '') === 'تاريخ الرجوع' && ($cells['N3'] ?? '') === 'عدد الأمهات' && ($cells['O3'] ?? '') === 'رقم الملف', '14. XLSX: return headers present, template columns A–L kept');
 
-check(($cells['C1'] ?? '') !== '' && in_array('C1:N1', array_map(static fn($m) => $m->getAttribute('ref'), iterator_to_array($sheet->getElementsByTagName('mergeCell'))), true), '14. XLSX: title band stretched over the return columns');
+check(($cells['C1'] ?? '') !== '' && in_array('C1:O1', array_map(static fn($m) => $m->getAttribute('ref'), iterator_to_array($sheet->getElementsByTagName('mergeCell'))), true), '14. XLSX: title band stretched over the return columns');
 $departureSheet = new DOMDocument();
 $departureSheet->loadXML((string) $zip->getFromName('xl/worksheets/sheet2.xml'));
 $depCells = [];
 foreach ($departureSheet->getElementsByTagName('c') as $c) $depCells[$c->getAttribute('r')] = trim($c->textContent);
-check(($depCells['M3'] ?? '') === '' && ($depCells['M4'] ?? '') === '' && ($depCells['N4'] ?? '') === '', '14. XLSX: departures sheet has no return-date or mothers-count headers');
+check(($depCells['M3'] ?? '') === '' && ($depCells['M4'] ?? '') === '' && ($depCells['N4'] ?? '') === '' && ($depCells['O3'] ?? '') === '', '14. XLSX: departures sheet has no return-date or mothers-count headers');
 check(($depCells['C5'] ?? '') === 'هالة عثمان بابكر' && ($depCells['H5'] ?? '') === '11/2026', '14. XLSX: last paid month shown as MM/YYYY');
 [, $depCsv] = http('GET', $base . 'export.php?format=csv&month=2026-12&report=departures');
 check(str_contains($depCsv, 'هالة عثمان بابكر') && str_contains($depCsv, ',11/2026,'), '14. CSV departures: last paid month shown as MM/YYYY');

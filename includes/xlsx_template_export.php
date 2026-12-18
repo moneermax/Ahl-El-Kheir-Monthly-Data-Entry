@@ -74,7 +74,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 }
                 if (!$notesCell) continue;
                 preg_match('/(\d+)$/', $notesCell->getAttribute('r'), $rowMatch);
-                foreach (['M', 'N'] as $column) {
+                foreach (['M', 'N', 'O'] as $column) {
                     if (isset($existing[$column])) continue;
                     $newCell = $notesCell->cloneNode(true);
                     while ($newCell->firstChild) $newCell->removeChild($newCell->firstChild);
@@ -210,7 +210,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
 
         $extendColumns = static function (?DOMElement $row, string $rowNumber) use ($dom, $ns): void {
             if (!$row) return;
-            foreach (['M', 'N'] as $column) {
+            foreach (['M', 'N', 'O'] as $column) {
                 $exists = false;
                 foreach ($row->childNodes as $cell) {
                     if ($cell instanceof DOMElement && $cell->localName === 'c' && preg_match('/^([A-Z]+)/', $cell->getAttribute('r'), $match) && $match[1] === $column) {
@@ -242,7 +242,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 if (!($cell instanceof DOMElement) || $cell->localName !== 'c') continue;
                 if ($cell->getAttribute('r') === 'M5' || preg_match('/^M\\d+$/', $cell->getAttribute('r'))) {
                     if (isset($dateStyleByColumn['C'])) $cell->setAttribute('s', (string)$dateStyleByColumn['C']);
-                } elseif (preg_match('/^N\\d+$/', $cell->getAttribute('r'))) {
+                } elseif (preg_match('/^[NO]\\d+$/', $cell->getAttribute('r'))) {
                     if (isset($numericStyleByColumn['F'])) $cell->setAttribute('s', (string)$numericStyleByColumn['F']);
                 }
             }
@@ -253,7 +253,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             if ($headerNumber !== 3 && $headerNumber !== 4) continue;
             $extendColumns($headerRow, (string) $headerNumber);
             if ($headerNumber !== 3) continue;
-            foreach (['M'=>'تاريخ الرجوع','N'=>'عدد الأمهات'] as $column=>$label) {
+            foreach (['M'=>'تاريخ الرجوع','N'=>'عدد الأمهات','O'=>'رقم الملف'] as $column=>$label) {
                 foreach ($headerRow->childNodes as $cell) {
                     if ($cell instanceof DOMElement && $cell->localName === 'c' && $cell->getAttribute('r') === $column . '3') {
                         $writeCell($cell, $label, 'text');
@@ -349,7 +349,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             foreach ($oldCols->childNodes as $col) {
                 if ($col instanceof DOMElement && $col->localName === 'col') for ($n = (int) $col->getAttribute('min'); $n <= (int) $col->getAttribute('max'); $n++) $covered[$n] = $col;
             }
-            foreach ([13 => '13', 14 => '9'] as $columnNumber => $width) {
+            foreach ([13 => '13', 14 => '9', 15 => '9'] as $columnNumber => $width) {
                 if (isset($covered[$columnNumber])) continue;
                 $colNode = isset($covered[12]) ? $covered[12]->cloneNode(true) : $dom->createElementNS($ns, 'col');
                 $colNode->setAttribute('min', (string) $columnNumber);
@@ -374,7 +374,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             // Stretch the title bands over the return columns.
             foreach ($mergeNode->childNodes as $existingMerge) {
                 if ($existingMerge instanceof DOMElement && in_array($existingMerge->getAttribute('ref'), ['C1:L1', 'C2:L2'], true)) {
-                    $existingMerge->setAttribute('ref', str_replace(':L', ':N', $existingMerge->getAttribute('ref')));
+                    $existingMerge->setAttribute('ref', str_replace(':L', ':O', $existingMerge->getAttribute('ref')));
                 }
             }
         }
@@ -424,7 +424,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             if (isset($sponsor['sponsor_id'])) $uniqueSponsorIds[(string) $sponsor['sponsor_id']] = true;
             $first=$excelRow;
             $last=$first+$count-1;
-            foreach (['A','B','C','L','M','N'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
+            foreach (['A','B','C','L','M','N','O'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
             // Notes are sponsor-level in the monthly report: retain one visible value
             // and merge its cell across every orphan row belonging to this sponsor.
             $sponsorNotes = [];
@@ -489,6 +489,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                     $i===0 ? $sponsorNote : null,
                     $i===0 ? $excelDate(is_string($sponsor['return_date'] ?? null)?$sponsor['return_date']:null) : null,
                     $i===0 && ($sponsor['mothers_count'] ?? null) !== null ? (int)$sponsor['mothers_count'] : null,
+                    $i===0 ? (is_numeric($sponsor['file_number'] ?? null) ? (int)$sponsor['file_number'] : (string)($sponsor['file_number'] ?? '')) : null,
                 ];
             }
             // Operator and supervisor remain independent row-level fields.
@@ -499,7 +500,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $excelRow+=$count;
         }
 
-        $total1=[0=>'الإجمالي',5=>$sumSponsorship1,6=>$sumServices1,8=>$sumDonations1,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41,'J'=>41,'K'=>41,'L'=>41,'M'=>41,'N'=>41]];
+        $total1=[0=>'الإجمالي',5=>$sumSponsorship1,6=>$sumServices1,8=>$sumDonations1,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41,'J'=>41,'K'=>41,'L'=>41,'M'=>41,'N'=>41,'O'=>41]];
         $merges1[]='A'.$excelRow.':E'.$excelRow;
 
         $rows2=[];
@@ -526,7 +527,8 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
         $merges1[]='M3:M4';
         $merges1[]='N3:N4';
-        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',14,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L','M'],[],['C','M'],['F','N'],true);
+        $merges1[]='O3:O4';
+        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',15,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L','M'],[],['C','M'],['F','N','O'],true);
         $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],[],['D'],['B']);
 
         $dashboardStats = [
@@ -873,7 +875,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
             if (!($definedName instanceof DOMElement) || $definedName->getAttribute('name') !== '_xlnm.Print_Area') continue;
             if ($definedName->getAttribute('localSheetId') === '0') {
-                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$N$' . (5 + count($rows1));
+                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$O$' . (5 + count($rows1));
             } elseif ($definedName->getAttribute('localSheetId') === '1') {
                 $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
             }
