@@ -53,68 +53,156 @@ $sponsorName = trim((string) ($post['sponsor_name'] ?? ''));
         if ($sponsorName === '' || count($families) < 1) {
             throw new InvalidArgumentException('أدخل اسم الكفيل وأضف بيانات أسرة واحدة على الأقل.');
         }
+        $returnDate = trim((string) ($post['return_date'] ?? ''));
+        $mothersCountRaw = trim((string) ($post['mothers_count'] ?? ''));
+        $isReturn = $returnDate !== '' || $mothersCountRaw !== '';
+        $originalJoiningDate = null;
+        if ($isReturn) {
+            if ($returnDate === '' || !preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $returnDate)
+                || DateTimeImmutable::createFromFormat('!Y-m-d', $returnDate)?->format('Y-m-d') !== $returnDate) {
+                throw new InvalidArgumentException('رسالة العودة تحتاج تاريخ رجوع صحيحاً بصيغة يوم/شهر/سنة.');
+            }
+            if ($mothersCountRaw === '' || filter_var($mothersCountRaw, FILTER_VALIDATE_INT) === false
+                || (int) $mothersCountRaw < 1 || (int) $mothersCountRaw > 65535) {
+                throw new InvalidArgumentException('رسالة العودة تحتاج عدداً صحيحاً موجباً في حقل عدد الأمهات.');
+            }
+            if ($entryDate === '') $entryDate = $returnDate;
+            $normalizeArabic = static function (string $value): string {
+                $value = strtr(trim($value), [
+                    '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+                    '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
+                ]);
+                $value = preg_replace('/\\s+/u', ' ', $value) ?? $value;
+                return mb_strtolower($value, 'UTF-8');
+            };
+            $departureLookup = $pdo->prepare(
+                'SELECT sponsor_name_snapshot, file_number_snapshot
+                 FROM mde_sponsor_departures
+                 WHERE LOWER(TRIM(sponsor_name_snapshot)) = LOWER(TRIM(?))
+                 FOR UPDATE'
+            );
+            $departureLookup->execute([$sponsorName]);
+            $departureRows = $departureLookup->fetchAll();
+            if ($fileNumber !== '') {
+                $departureRows = array_values(array_filter($departureRows, static fn(array $row): bool =>
+                    $normalizeArabic((string) ($row['file_number_snapshot'] ?? '')) === $normalizeArabic($fileNumber)
+                ));
+            } else {
+                $distinctFiles = array_unique(array_map(static fn(array $row): string =>
+                    $normalizeArabic((string) ($row['file_number_snapshot'] ?? '')), $departureRows
+                ));
+                if (count($distinctFiles) > 1) {
+                    throw new InvalidArgumentException('يوجد أكثر من ملف مغادرة بهذا الاسم. أدخل رقم الملف لتحديد الكفيل العائد دون تخمين.');
+                }
+            }
+            if ($departureRows) {
+                $historyLookup = $pdo->prepare(
+                    'SELECT sp.id, sp.file_number, MIN(rel.start_date) AS original_joining_date
+                     FROM mde_sponsors sp
+                     LEFT JOIN mde_sponsorships rel ON rel.sponsor_id = sp.id
+                     WHERE LOWER(TRIM(sp.sponsor_name)) = LOWER(TRIM(?))
+                     GROUP BY sp.id, sp.file_number
+                     FOR UPDATE'
+                );
+                $historyLookup->execute([$sponsorName]);
+                $historyRows = $historyLookup->fetchAll();
+                if ($fileNumber !== '') {
+                    $historyRows = array_values(array_filter($historyRows, static fn(array $row): bool =>
+                        $normalizeArabic((string) ($row['file_number'] ?? '')) === $normalizeArabic($fileNumber)
+                    ));
+                }
+                if (count($historyRows) > 1) {
+                    throw new InvalidArgumentException('وجدنا أكثر من سجل تاريخي مطابق للكفيل العائد. أوقفنا الحفظ لتحديد تاريخ الانضمام الصحيح يدوياً.');
+                }
+                if (count($historyRows) === 1 && !empty($historyRows[0]['original_joining_date'])) {
+                    $originalJoiningDate = (string) $historyRows[0]['original_joining_date'];
+                }
+            } else {
+                $archive = $pdo->prepare(
+                    'INSERT INTO mde_sponsor_return_archives
+                     (sponsor_name_snapshot, file_number_snapshot, original_joining_date, return_date, mothers_count)
+                     VALUES (?, ?, NULL, ?, ?)'
+                );
+                $archive->execute([$sponsorName, $fileNumber !== '' ? $fileNumber : null, $returnDate, (int) $mothersCountRaw]);
+            }
+        }
         $month = mde_month_start($entryDate);
 // The sponsor name stays editable. Resolve an existing master record by
         // exact name; when that name is shared, require a file number that selects
         // exactly one record instead of forcing a dropdown or guessing.
-        $findSponsorStmt = $pdo->prepare(
-            'SELECT id, sponsor_type, file_number
-             FROM mde_sponsors
-             WHERE LOWER(TRIM(sponsor_name)) = LOWER(TRIM(?))
-             ORDER BY id
-             FOR UPDATE'
-        );
-        $findSponsorStmt->execute([$sponsorName]);
-        $sponsorMatches = $findSponsorStmt->fetchAll();
-        $existingSponsor = null;
-
-        if (count($sponsorMatches) === 1) {
-            $existingSponsor = $sponsorMatches[0];
-        } elseif (count($sponsorMatches) > 1) {
-            $normalizeFileNumber = static function (string $value): string {
-                $value = strtr(trim($value), [
-                    '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
-                    '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
-                    '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
-                    '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
-                ]);
-                return preg_replace('/\s+/u', '', $value) ?? $value;
-            };
-            $wantedFileNumber = $normalizeFileNumber($fileNumber);
-            $fileMatches = $wantedFileNumber === '' ? [] : array_values(array_filter(
-                $sponsorMatches,
-                static fn (array $row): bool =>
-                    $normalizeFileNumber((string) ($row['file_number'] ?? '')) === $wantedFileNumber
-            ));
-            if (count($fileMatches) !== 1) {
-                throw new InvalidArgumentException(
-                    'هذا الاسم مسجل لأكثر من كفيل. أدخل رقم الملف المطابق للسجل الصحيح؛ لم يتم اختيار أي سجل تلقائياً ولم يتم إنشاء كفيل جديد.'
-                );
-            }
-            $existingSponsor = $fileMatches[0];
-        }
-
-        if ($existingSponsor !== null) {
-            $sponsorId = (int) $existingSponsor['id'];
-            $updates = [];
-            $updateValues = [];
-            if ($sponsorTypeInput !== '') {
-                $updates[] = 'sponsor_type = ?';
-                $updateValues[] = $sponsorTypeInput;
-            }
-            if ($fileNumber !== '') {
-                $updates[] = 'file_number = ?';
-                $updateValues[] = $fileNumber;
-            }
-            if ($updates) {
-                $updateValues[] = $sponsorId;
-                $pdo->prepare('UPDATE mde_sponsors SET ' . implode(', ', $updates) . ' WHERE id = ?')
-                    ->execute($updateValues);
-            }
-        } else {
-            $stmt = $pdo->prepare('INSERT INTO mde_sponsors (sponsor_name, sponsor_type, file_number) VALUES (?, ?, ?)');
-            $stmt->execute([$sponsorName, $sponsorType, $fileNumber ?: null]);
+        if ($isReturn) {
+            $newSponsor = $pdo->prepare(
+                'INSERT INTO mde_sponsors
+                 (sponsor_name, sponsor_type, file_number, original_joining_date, return_date, mothers_count)
+                 VALUES (?, ?, ?, ?, ?, ?)'
+            );
+            $newSponsor->execute([
+                $sponsorName, $sponsorType, $fileNumber ?: null,
+                $originalJoiningDate, $returnDate, (int) $mothersCountRaw
+            ]);
             $sponsorId = (int) $pdo->lastInsertId();
+        } else {
+            $findSponsorStmt = $pdo->prepare(
+                'SELECT id, sponsor_type, file_number
+                 FROM mde_sponsors
+                 WHERE LOWER(TRIM(sponsor_name)) = LOWER(TRIM(?))
+                 ORDER BY id
+                 FOR UPDATE'
+            );
+            $findSponsorStmt->execute([$sponsorName]);
+            $sponsorMatches = $findSponsorStmt->fetchAll();
+            $existingSponsor = null;
+    
+            if (count($sponsorMatches) === 1) {
+                $existingSponsor = $sponsorMatches[0];
+            } elseif (count($sponsorMatches) > 1) {
+                $normalizeFileNumber = static function (string $value): string {
+                    $value = strtr(trim($value), [
+                        '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+                        '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+                        '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+                        '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+                    ]);
+                    return preg_replace('/\s+/u', '', $value) ?? $value;
+                };
+                $wantedFileNumber = $normalizeFileNumber($fileNumber);
+                $fileMatches = $wantedFileNumber === '' ? [] : array_values(array_filter(
+                    $sponsorMatches,
+                    static fn (array $row): bool =>
+                        $normalizeFileNumber((string) ($row['file_number'] ?? '')) === $wantedFileNumber
+                ));
+                if (count($fileMatches) !== 1) {
+                    throw new InvalidArgumentException(
+                        'هذا الاسم مسجل لأكثر من كفيل. أدخل رقم الملف المطابق للسجل الصحيح؛ لم يتم اختيار أي سجل تلقائياً ولم يتم إنشاء كفيل جديد.'
+                    );
+                }
+                $existingSponsor = $fileMatches[0];
+            }
+    
+            if ($existingSponsor !== null) {
+                $sponsorId = (int) $existingSponsor['id'];
+                $updates = [];
+                $updateValues = [];
+                if ($sponsorTypeInput !== '') {
+                    $updates[] = 'sponsor_type = ?';
+                    $updateValues[] = $sponsorTypeInput;
+                }
+                if ($fileNumber !== '') {
+                    $updates[] = 'file_number = ?';
+                    $updateValues[] = $fileNumber;
+                }
+                if ($updates) {
+                    $updateValues[] = $sponsorId;
+                    $pdo->prepare('UPDATE mde_sponsors SET ' . implode(', ', $updates) . ' WHERE id = ?')
+                        ->execute($updateValues);
+                }
+            } else {
+                $stmt = $pdo->prepare('INSERT INTO mde_sponsors (sponsor_name, sponsor_type, file_number) VALUES (?, ?, ?)');
+                $stmt->execute([$sponsorName, $sponsorType, $fileNumber ?: null]);
+                $sponsorId = (int) $pdo->lastInsertId();
+            }
+    
+    
         }
 
         // Serialize monthly imports for this sponsor so concurrent requests cannot
