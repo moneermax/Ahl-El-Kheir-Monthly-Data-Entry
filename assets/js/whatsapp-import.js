@@ -192,9 +192,15 @@ function renderBatch(records){
   assign(sponsorCells[5],'#entryNotes','notes',fields.notes);
   sponsorCells.forEach(cleanIds);
   const noteCell=sponsorCells[5];
-  const returnDateField=node('input',{type:'hidden','data-field':'returnDate',value:fields.returnDate||''});
-  const mothersCountField=node('input',{type:'hidden','data-field':'mothersCount',value:fields.mothersCount||''});
-  noteCell.append(returnDateField,mothersCountField);
+  const returnDateWrap=node('div',{class:'mb-1'});
+  returnDateWrap.append(node('label',{class:'small d-block mb-0'},'تاريخ الرجوع'));
+  const returnDateField=node('input',{type:'date',class:'form-control form-control-sm','data-field':'returnDate',value:fields.returnDate||'','aria-label':'تاريخ الرجوع لهذا الكفيل'});
+  returnDateWrap.append(returnDateField);
+  const mothersCountWrap=node('div',{class:'mb-1'});
+  mothersCountWrap.append(node('label',{class:'small d-block mb-0'},'عدد الأمهات عند الرجوع'));
+  const mothersCountField=node('input',{type:'number',min:'1',max:'65535',step:'1',class:'form-control form-control-sm','data-field':'mothersCount',value:fields.mothersCount||'','aria-label':'عدد الأمهات عند الرجوع لهذا الكفيل',placeholder:'—'});
+  mothersCountWrap.append(mothersCountField);
+  noteCell.append(returnDateWrap,mothersCountWrap);
   // Keep each sponsor's source totals as internal validation data; the visible
   // expected-total inputs remain the single shared controls in the totals bar.
   noteCell.dataset.sponsorTotals=groupId;
