@@ -106,6 +106,7 @@ unset($_SESSION['mde_flash']);
           .departure-sheet .col-name{width:13%}.departure-sheet .col-text{width:9%}
         }
 </style>
+    <link rel="stylesheet" href="assets/css/app.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/app.css') ?>">
 </head>
 <body>
 <nav class="navbar navbar-expand-lg navbar-dark mb-4">
@@ -121,7 +122,8 @@ unset($_SESSION['mde_flash']);
   </div>
  </div>
 </nav>
-<main class="<?= in_array($page, ['entry', 'departures'], true) ? 'container-fluid entry-page-wrap' : 'container page-wrap' ?> pb-5">
+<?php $pageClass = str_starts_with($page, 'reports') ? 'page-reports' : 'page-' . $page; ?>
+<main class="container-fluid entry-page-wrap <?= mde_h($pageClass) ?> pb-5">
  <?php if ($flash): ?>
   <div class="alert alert-<?= mde_h($flash['type']) ?>"><?= mde_h($flash['message']) ?></div>
  <?php endif; ?>

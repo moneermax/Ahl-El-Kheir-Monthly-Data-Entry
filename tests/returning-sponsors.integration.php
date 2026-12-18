@@ -146,6 +146,9 @@ $seed($pdo, 'خالد عمر يوسف', '11', [['أم خالد ب', 'يتيم خ
 $departure($pdo, 'خالد عمر يوسف', null, '2024-02-01');
 // Departure snapshot with no sponsorship history in this system.
 $departure($pdo, 'ليلى موسى آدم', '77', '2025-09-01');
+// A departure inside the report month, to check the departures report and sheet.
+$pdo->prepare('INSERT INTO mde_sponsor_departures (sponsor_name_snapshot, file_number_snapshot, departure_date, last_paid_month, orphan_count_snapshot, sponsorship_amount_snapshot, services_amount_snapshot, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute(['هالة عثمان بابكر', '1203', '2026-12-04', '2026-11-01', 2, 20000, 4000, 'تأخر السداد']);
 $departureBefore = departureChecksum($pdo);
 $oldAhmedBefore = $pdo->query("SELECT * FROM mde_sponsors WHERE id = $oldAhmed")->fetch();
 
@@ -282,6 +285,32 @@ $saraRow = null;
 foreach ($cells as $ref => $value) if ($value === 'سارة علي حسن' && preg_match('/^B(\d+)$/', $ref, $m)) $saraRow = $m[1];
 $serial = static fn(string $d): string => (string) ((new DateTimeImmutable($d))->diff(new DateTimeImmutable('1899-12-30'))->days);
 check($saraRow !== null && ($cells['C' . $saraRow] ?? '') === $serial('2023-01-10') && ($cells['M' . $saraRow] ?? '') === $serial('2026-12-18') && ($cells['N' . $saraRow] ?? '') === '3', '14. XLSX: joining date in C, return date in M, mothers count in N');
-check(($cells['M4'] ?? '') === 'تاريخ الرجوع' && ($cells['N4'] ?? '') === 'عدد الأمهات', '14. XLSX: return headers present, template columns A–L kept');
+check(($cells['M3'] ?? '') === 'تاريخ الرجوع' && ($cells['N3'] ?? '') === 'عدد الأمهات', '14. XLSX: return headers present, template columns A–L kept');
+
+check(($cells['C1'] ?? '') !== '' && in_array('C1:N1', array_map(static fn($m) => $m->getAttribute('ref'), iterator_to_array($sheet->getElementsByTagName('mergeCell'))), true), '14. XLSX: title band stretched over the return columns');
+$departureSheet = new DOMDocument();
+$departureSheet->loadXML((string) $zip->getFromName('xl/worksheets/sheet2.xml'));
+$depCells = [];
+foreach ($departureSheet->getElementsByTagName('c') as $c) $depCells[$c->getAttribute('r')] = trim($c->textContent);
+check(($depCells['M3'] ?? '') === '' && ($depCells['M4'] ?? '') === '' && ($depCells['N4'] ?? '') === '', '14. XLSX: departures sheet has no return-date or mothers-count headers');
+check(($depCells['C5'] ?? '') === 'هالة عثمان بابكر' && ($depCells['H5'] ?? '') === '11/2026', '14. XLSX: last paid month shown as MM/YYYY');
+[, $depCsv] = http('GET', $base . 'export.php?format=csv&month=2026-12&report=departures');
+check(str_contains($depCsv, 'هالة عثمان بابكر') && str_contains($depCsv, ',11/2026,'), '14. CSV departures: last paid month shown as MM/YYYY');
+[, $depReport] = http('GET', $base . 'index.php?page=reports-departures&month=2026-12');
+check(str_contains($depReport, '<td>11/2026</td>'), '13. on-screen departures report: last paid month shown as MM/YYYY');
+[$status, $depPdf] = http('GET', $base . 'export.php?format=pdf&month=2026-12&report=departures');
+check($status === 200 && str_starts_with($depPdf, '%PDF'), '14. PDF departures export renders');
+[$status, $manage] = http('GET', $base . 'index.php?page=manage&q=' . rawurlencode('سارة علي حسن'));
+$spanOk = true;
+foreach (explode('<table class="entry-register manage-register">', $manage) as $tableHtml) {
+    $remaining = 0;
+    foreach (array_slice(explode('<tr class="orphan-row">', $tableHtml), 1) as $rowHtml) {
+        $hasMother = preg_match('/<td class="mother-span-cell" rowspan="(\d+)"/', $rowHtml, $span) === 1;
+        if ($remaining > 0 && $hasMother) $spanOk = false;
+        if ($remaining === 0 && !$hasMother) $spanOk = false;
+        $remaining = $hasMother ? (int) $span[1] - 1 : $remaining - 1;
+    }
+}
+check($status === 200 && $spanOk, 'manage: each mother cell spans exactly her own adjacent rows');
 
 echo "\nAll $passed returning-sponsor integration checks passed.\n";

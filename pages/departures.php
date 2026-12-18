@@ -345,45 +345,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'edit_
 }
 
 ?>
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-    <h1 class="h3 mb-0">تسجيل مغادرة كفيل</h1>
-    <span class="badge text-bg-danger">المبالغ بالجنيه السوداني</span>
-</div>
-<?php if ($error): ?><div class="alert alert-danger"><?= mde_h($error) ?></div><?php endif; ?>
+<header class="app-head">
+    <div>
+        <h1 class="app-title">تسجيل مغادرة كفيل</h1>
+        <p class="app-subtitle">الصق قائمة المغادرين من واتساب أو أدخلهم يدوياً، راجع الصفوف، ثم احفظ. سجلات المغادرة مستقلة ولا تغيّر تسجيل الكفلاء.</p>
+    </div>
+    <span class="app-chip app-chip-depart">المبالغ بالجنيه السوداني</span>
+</header>
+<?php if ($error): ?><div class="alert alert-danger"><strong>لم يتم الحفظ:</strong> <?= mde_h($error) ?></div><?php endif; ?>
 
-<section class="card p-2 p-md-3 mb-3">
-    <form method="get" class="row g-2 align-items-end">
-        <input type="hidden" name="page" value="departures">
-        <div class="col-12 col-md-8">
-            <label class="form-label mb-1" for="departureSearch">البحث في سجلات المغادرة السابقة</label>
-            <input class="form-control" id="departureSearch" name="departure_search" type="search"
-                   value="<?= mde_h($departureSearch) ?>" placeholder="اسم الكفيل أو رقم الملف..." autocomplete="off">
-        </div>
-        <div class="col-auto"><button class="btn btn-outline-secondary" type="submit">بحث</button></div>
-        <?php if ($departureSearch !== ''): ?><div class="col-auto"><a class="btn btn-link" href="index.php?page=departures">مسح البحث</a></div><?php endif; ?>
-    </form>
-    <div class="table-responsive mt-3">
-            <table class="table table-sm table-bordered align-middle mb-0">
-                <thead class="table-light"><tr><th>التاريخ</th><th>اسم الكفيل</th><th>الملف</th><th>آخر سداد</th><th>الكفالة</th><th>الخدمات</th><th>السبب</th><th>ملاحظات</th><th>تعديل</th></tr></thead>
-                <tbody>
-                <?php if (!$existingDepartures): ?><tr><td colspan="9" class="text-center text-secondary">لا توجد سجلات مغادرة محفوظة.</td></tr><?php endif; ?>
-                <?php foreach ($existingDepartures as $existingRow): ?>
-                    <tr>
-                        <td><?= mde_h($existingRow['departure_date']) ?></td>
-                        <td><?= mde_h($existingRow['sponsor_name_snapshot']) ?></td>
-                        <td><?= mde_h($existingRow['file_number_snapshot']) ?></td>
-                        <td><?= mde_h($existingRow['last_paid_month']) ?></td>
-                        <td><?= number_format((int) $existingRow['sponsorship_amount_snapshot']) ?></td>
-                        <td><?= number_format((int) $existingRow['services_amount_snapshot']) ?></td>
-                        <td><?= mde_h($existingRow['reason']) ?></td>
-                        <td><?= mde_h($existingRow['notes']) ?></td>
-                        <td><a class="btn btn-outline-primary btn-sm" href="index.php?page=departures<?= $departureSearch !== '' ? '&departure_search=' . rawurlencode($departureSearch) : '' ?>&edit_departure=<?= (int) $existingRow['id'] ?>#editDeparturePanel">تعديل</a></td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-</section>
 
 <?php if ($editDeparture !== null): ?>
 <section class="card p-2 p-md-3 mb-3" id="editDeparturePanel">
@@ -422,7 +392,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'edit_
             <thead><tr><th>التاريخ</th><th>الاسم</th><th>الملف</th><th>آخر سداد</th><th>الأيتام</th><th>الكفالة</th><th>الخدمات</th><th>السبب</th><th>ملاحظات</th></tr></thead>
             <tbody><tr>
                 <td><?= mde_h($conflict['departure_date']) ?></td><td><?= mde_h($conflict['sponsor_name_snapshot']) ?></td>
-                <td><?= mde_h($conflict['file_number_snapshot']) ?></td><td><?= mde_h($conflict['last_paid_month']) ?></td>
+                <td><?= mde_h($conflict['file_number_snapshot']) ?></td><td><?= mde_h(mde_month_label($conflict['last_paid_month'])) ?></td>
                 <td><?= mde_h($conflict['orphan_count_snapshot']) ?></td><td><?= number_format((int) $conflict['sponsorship_amount_snapshot']) ?></td>
                 <td><?= number_format((int) $conflict['services_amount_snapshot']) ?></td><td><?= mde_h($conflict['reason']) ?></td><td><?= mde_h($conflict['notes']) ?></td>
             </tr></tbody>
@@ -447,7 +417,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'edit_
 
 <?php $whatsappImportProfile = 'departure'; require __DIR__ . '/../includes/whatsapp_import.php'; ?>
 
-<form method="post" class="card p-2 p-md-3" id="departureForm">
+<form method="post" class="card p-2 p-md-3 mb-3" id="departureForm">
     <input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h5 mb-0">سجلات المغادرة</h2>
@@ -470,6 +440,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') !== 'edit_
         <button type="submit" class="btn btn-danger px-5">حفظ سجلات المغادرة</button>
     </div>
 </form>
+
+<section class="app-card" id="savedDepartures">
+    <div class="app-card-head">
+        <h2 class="app-card-title"><?= $departureSearch !== '' ? 'نتائج البحث في سجلات المغادرة' : 'آخر سجل مغادرة محفوظ' ?></h2>
+        <span class="small">للبحث في كل السجلات اكتب الاسم أو رقم الملف</span>
+    </div>
+    <form method="get" class="departure-search">
+        <input type="hidden" name="page" value="departures">
+        <div class="grow">
+            <label class="form-label small mb-1" for="departureSearch">البحث في سجلات المغادرة السابقة</label>
+            <input class="form-control" id="departureSearch" name="departure_search" type="search"
+                   value="<?= mde_h($departureSearch) ?>" placeholder="اسم الكفيل أو رقم الملف..." autocomplete="off">
+        </div>
+        <button class="btn btn-outline-secondary" type="submit">بحث</button>
+        <?php if ($departureSearch !== ''): ?><a class="btn btn-link" href="index.php?page=departures">مسح البحث</a><?php endif; ?>
+    </form>
+    <div class="app-table-wrap">
+        <table class="app-table">
+            <thead><tr><th>تاريخ المغادرة</th><th>اسم الكفيل</th><th>الملف</th><th>آخر سداد</th><th>الكفالة</th><th>الخدمات</th><th>السبب</th><th>ملاحظات</th><th></th></tr></thead>
+            <tbody>
+            <?php if (!$existingDepartures): ?><tr><td colspan="9" class="app-empty">لا توجد سجلات مغادرة محفوظة.</td></tr><?php endif; ?>
+            <?php foreach ($existingDepartures as $existingRow): ?>
+                <tr>
+                    <td class="num"><?= mde_h(($d = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $existingRow['departure_date'])) ? $d->format('d/m/Y') : $existingRow['departure_date']) ?></td>
+                    <td><?= mde_h($existingRow['sponsor_name_snapshot']) ?></td>
+                    <td class="num"><?= mde_h($existingRow['file_number_snapshot']) ?></td>
+                    <td class="num"><?= mde_h(mde_month_label($existingRow['last_paid_month'])) ?></td>
+                    <td class="num"><?= number_format((int) $existingRow['sponsorship_amount_snapshot']) ?></td>
+                    <td class="num"><?= $existingRow['services_amount_snapshot'] === null ? '—' : number_format((int) $existingRow['services_amount_snapshot']) ?></td>
+                    <td><?= mde_h($existingRow['reason']) ?></td>
+                    <td><?= mde_h($existingRow['notes']) ?></td>
+                    <td><a class="btn btn-outline-secondary btn-sm" href="index.php?page=departures<?= $departureSearch !== '' ? '&departure_search=' . rawurlencode($departureSearch) : '' ?>&edit_departure=<?= (int) $existingRow['id'] ?>#editDeparturePanel">تعديل</a></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
 
 <script>
 window.MDE_DEPARTURE_PERSONNEL = <?= json_encode([

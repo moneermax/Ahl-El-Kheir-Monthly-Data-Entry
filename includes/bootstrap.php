@@ -85,3 +85,11 @@ function mde_month_start(string $date): string
     }
     return $parsed->modify('first day of this month')->format('Y-m-d');
 }
+
+/** A stored month (YYYY-MM-01) shown as MM/YYYY, e.g. a departure's last paid month. */
+function mde_month_label(?string $value): string
+{
+    if ($value === null || trim($value) === '') return '';
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', substr(trim($value), 0, 10));
+    return $date ? $date->format('m/Y') : trim($value);
+}

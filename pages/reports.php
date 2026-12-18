@@ -129,22 +129,43 @@ function mde_report_amount(mixed $value): string {
 .report-register .table-responsive { margin-bottom:2rem; }
 @media print { .report-controls,.sidebar,.navbar { display:none!important; } .report-register { font-size:10px; } }
 </style>
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 report-controls">
- <h1 class="h3 mb-0"><?= mde_h($reportTitle) ?></h1>
- <div class="d-flex flex-wrap gap-2">
-  <form method="get" class="d-flex gap-2">
-   <input type="hidden" name="page" value="<?= $reportType === 'new' ? 'reports-new' : 'reports-departures' ?>">
-   <input type="month" name="month" class="form-control" value="<?= mde_h($monthInput) ?>">
-   <button class="btn btn-primary" type="submit">عرض</button>
-  </form>
+<header class="app-head report-controls">
+ <div>
+  <h1 class="app-title"><?= mde_h($reportTitle) ?></h1>
+  <p class="app-subtitle"><?= $reportType === 'new' ? 'كل كفيل مسجل في الشهر المختار مع أمهاته وأيتامه ومبالغه.' : 'الكفلاء المغادرون في الشهر المختار كما سُجلوا وقت المغادرة.' ?></p>
+ </div>
+ <span class="app-chip">المبالغ بالجنيه السوداني</span>
+</header>
+<div class="report-toolbar report-controls">
+ <form method="get">
+  <input type="hidden" name="page" value="<?= $reportType === 'new' ? 'reports-new' : 'reports-departures' ?>">
+  <label class="toolbar-label" for="reportMonth">الشهر</label>
+  <input type="month" id="reportMonth" name="month" class="form-control" value="<?= mde_h($monthInput) ?>">
+  <button class="btn btn-success" type="submit">عرض</button>
+ </form>
+ <div class="report-exports">
+  <span class="toolbar-label">تنزيل:</span>
   <a class="btn btn-success" href="export.php?format=xlsx&amp;month=<?= mde_h($monthInput) ?>&amp;report=<?= mde_h($reportType) ?>">Excel</a>
-  <a class="btn btn-primary" href="export.php?format=xlsx&amp;month=<?= mde_h($monthInput) ?>&amp;report=both">Excel موحّد (التقريرين)</a>
-  <a class="btn btn-outline-success" href="export.php?format=csv&amp;month=<?= mde_h($monthInput) ?>&amp;report=<?= mde_h($reportType) ?>">CSV</a>
+  <a class="btn btn-outline-success" href="export.php?format=xlsx&amp;month=<?= mde_h($monthInput) ?>&amp;report=both">Excel موحّد (التقريرين)</a>
+  <a class="btn btn-outline-secondary" href="export.php?format=csv&amp;month=<?= mde_h($monthInput) ?>&amp;report=<?= mde_h($reportType) ?>">CSV</a>
   <a class="btn btn-outline-danger" href="export.php?format=pdf&amp;month=<?= mde_h($monthInput) ?>&amp;report=<?= mde_h($reportType) ?>">PDF</a>
   <button class="btn btn-outline-secondary" type="button" onclick="window.print()">طباعة</button>
  </div>
 </div>
-
+<?php if ($reportType === 'new'): $orphanTotal = array_sum(array_map(static fn(array $s): int => count($s['rows']), $sponsors)); ?>
+<div class="report-summary report-controls">
+ <div class="report-stat"><span>عدد الكفلاء</span><strong><?= count($sponsors) ?></strong></div>
+ <div class="report-stat"><span>عدد الأيتام</span><strong><?= $orphanTotal ?></strong></div>
+ <div class="report-stat"><span>إجمالي الكفالة</span><strong><?= mde_report_amount($newSponsorshipTotal) ?></strong></div>
+ <div class="report-stat"><span>إجمالي الخدمات</span><strong><?= mde_report_amount($newServicesTotal) ?></strong></div>
+</div>
+<?php else: ?>
+<div class="report-summary report-controls">
+ <div class="report-stat"><span>عدد المغادرين</span><strong><?= count($departures) ?></strong></div>
+ <div class="report-stat"><span>إجمالي الكفالة</span><strong><?= mde_report_amount($departureSponsorshipTotal) ?></strong></div>
+ <div class="report-stat"><span>إجمالي الخدمات</span><strong><?= mde_report_amount($departureServicesTotal) ?></strong></div>
+</div>
+<?php endif; ?>
 <div class="report-register">
  <div class="month-band">تقرير شهر <?= mde_h($monthLabel) ?></div>
  <?php if ($reportType === 'new'): ?>
@@ -202,7 +223,7 @@ function mde_report_amount(mixed $value): string {
      <td><?= $d['orphan_count_snapshot'] === null ? '' : (int) $d['orphan_count_snapshot'] ?></td>
      <td><?= mde_report_amount($d['sponsorship_amount_snapshot']) ?></td>
      <td><?= $d['services_amount_snapshot'] === null ? '' : mde_report_amount($d['services_amount_snapshot']) ?></td>
-     <td><?= mde_h($d['last_paid_month']) ?></td><td><?= mde_h($d['reason']) ?></td><td><?= mde_h($d['notes']) ?></td>
+     <td><?= mde_h(mde_month_label($d['last_paid_month'])) ?></td><td><?= mde_h($d['reason']) ?></td><td><?= mde_h($d['notes']) ?></td>
     </tr>
    <?php endforeach; ?>
    <?php if (!$departures): ?><tr><td colspan="10" class="text-center">لا توجد مغادرات لهذا الشهر.</td></tr><?php endif; ?>

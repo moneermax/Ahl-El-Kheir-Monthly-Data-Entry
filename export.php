@@ -161,7 +161,7 @@ foreach ($departures as $i => $row) {
         $i + 1, $row['file_number_snapshot'], $row['sponsor_name'],
         $dateText($row['departure_date']), $row['orphan_count_snapshot'] === null ? '' : (int) $row['orphan_count_snapshot'],
         (int) $row['sponsorship_amount_snapshot'], $row['services_amount_snapshot'] === null ? '' : (int) $row['services_amount_snapshot'],
-        $row['last_paid_month'],
+        mde_month_label($row['last_paid_month']),
         implode("\n", array_filter([
             trim((string) ($row['reason'] ?? '')) !== '' ? 'سبب المغادرة: ' . trim((string) $row['reason']) : '',
             trim((string) ($row['notes'] ?? '')) !== '' ? 'ملاحظات: ' . trim((string) $row['notes']) : '',

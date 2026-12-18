@@ -133,6 +133,17 @@ function mde_manage_render(PDO $pdo, string $query, string $csrf): string
         foreach ($groups as $sid => $group) {
             $sponsor = $group['sponsor'];
             $items = $group['rows'];
+            // The mother cell spans all of her rows, so her rows must be adjacent. Keep the
+            // search order otherwise (stable: first appearance of each mother, then original order).
+            $motherOrder = [];
+            foreach ($items as $item) {
+                $motherKey = (int) ($item['mother_id'] ?? 0);
+                if (!isset($motherOrder[$motherKey])) $motherOrder[$motherKey] = count($motherOrder);
+            }
+            $orderedItems = [];
+            foreach ($items as $position => $item) $orderedItems[] = [$motherOrder[(int) ($item['mother_id'] ?? 0)], $position, $item];
+            usort($orderedItems, static fn(array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+            $items = array_column($orderedItems, 2);
             $groupSponsorshipTotal = array_sum(array_map(static fn(array $item): int => (int) ($item['sponsorship_amount'] ?? 0), $items));
             $groupServicesTotal = array_sum(array_map(static fn(array $item): int => (int) ($item['services_amount'] ?? 0), $items));
             $sponsorForm = 'sponsor-form-' . $sid;
@@ -538,14 +549,16 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === '1') {
 .manage-group.is-editing .manage-input.d-none select{display:block}
 .manage-group.is-editing .manage-input.d-none input,.manage-group.is-editing .manage-input.d-none textarea{display:block}
 </style>
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
- <h1 class="h3 mb-0">بحث وإدارة البيانات</h1>
- <span class="badge text-bg-secondary">تعديل داخل سجل الكفالة مع حفظ سجل التغييرات</span>
-</div>
-<p class="text-secondary">ابحث مباشرة أثناء الكتابة باسم الكفيل أو رقم الملف أو الأم أو اليتيم أو الشهر أو المبلغ أو الموظف أو المشرف أو نوع التبرع. تظهر النتائج بتصميم سجل الإدخال نفسه، مع صف مستقل لكل إدخال شهري. عند تعديل تاريخ أحد صفوف الرسالة، يُطبَّق التاريخ على جميع أيتام الرسالة نفسها ويُنقل الإدخال تلقائياً إلى شهر التقرير الموافق.</p>
-<div class="card p-3 mb-3">
- <label class="form-label" for="manageSearch">بحث مباشر</label>
- <input class="form-control" id="manageSearch" type="search" value="<?= mde_h($q) ?>" placeholder="ابدأ بكتابة أي جزء من البيانات..." autocomplete="off">
+<header class="app-head">
+ <div>
+  <h1 class="app-title">بحث وإدارة البيانات</h1>
+  <p class="app-subtitle">ابحث مباشرة أثناء الكتابة باسم الكفيل أو رقم الملف أو الأم أو اليتيم أو الشهر أو المبلغ أو الموظف أو المشرف أو نوع التبرع. تظهر النتائج بتصميم سجل الإدخال نفسه، مع صف مستقل لكل إدخال شهري. عند تعديل تاريخ أحد صفوف الرسالة، يُطبَّق التاريخ على جميع أيتام الرسالة نفسها ويُنقل الإدخال تلقائياً إلى شهر التقرير الموافق.</p>
+ </div>
+ <span class="app-chip">كل تعديل يُحفظ في سجل التغييرات</span>
+</header>
+<div class="app-card">
+ <label class="form-label fw-semibold" for="manageSearch">بحث مباشر</label>
+ <div class="manage-search"><input class="form-control" id="manageSearch" type="search" value="<?= mde_h($q) ?>" placeholder="ابدأ بكتابة أي جزء من البيانات..." autocomplete="off"></div>
  <div class="form-text" id="manageSearchStatus" aria-live="polite">اكتب للبحث تلقائياً دون الضغط على زر أو إعادة تحميل الصفحة.</div>
 </div>
 <?php if ($error): ?><div class="alert alert-danger"><?= mde_h($error) ?></div><?php endif; ?>
