@@ -72,17 +72,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = $exception instanceof PDOException ? 'تعذر حفظ البيانات. تحقق من عدم تكرار الإدخال وصحة قاعدة البيانات.' : $exception->getMessage();
     }
 }
-$lastSavedSponsorName = $_SESSION['mde_last_saved_sponsor_name'] ?? null;
-if (!is_string($lastSavedSponsorName) || trim($lastSavedSponsorName) === '') {
-    $lastSavedSponsorName = $pdo->query(
-        'SELECT sp.sponsor_name
-         FROM mde_monthly_sponsorship_entries me
-         INNER JOIN mde_sponsorships ss ON ss.id = me.sponsorship_id
-         INNER JOIN mde_sponsors sp ON sp.id = ss.sponsor_id
-         ORDER BY me.id DESC
-         LIMIT 1'
-    )->fetchColumn();
-}
+$lastSavedSponsorName = $pdo->query(
+    'SELECT sponsor_name
+     FROM mde_sponsors
+     ORDER BY id DESC
+     LIMIT 1'
+)->fetchColumn();
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
