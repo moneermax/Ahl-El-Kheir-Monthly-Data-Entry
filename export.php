@@ -25,7 +25,7 @@ $filenameMonth = $monthDate->format('Y-m');
 $year = $monthDate->format('Y');
 
 $newStmt = $pdo->prepare("
- SELECT sp.id AS sponsor_id, sp.sponsor_name, ss.id AS sponsorship_id,
+ SELECT sp.id AS sponsor_id, sp.sponsor_name, sp.file_number, sp.original_joining_date, sp.return_date, sp.mothers_count, ss.id AS sponsorship_id,
         me.entry_date AS entry_date, mo.id AS mother_id,
         mo.mother_name, o.orphan_name,
         COALESCE(me.sponsorship_amount, 0) AS sponsorship_amount,
@@ -72,7 +72,11 @@ foreach ($newRows as $row) {
         $sponsors[$groupKey] = [
             'sponsor_id' => $sponsorId,
             'sponsor_name' => $row['sponsor_name'],
+            'file_number' => $row['file_number'] ?? null,
             'entry_date' => $row['entry_date'],
+            'original_joining_date' => $row['original_joining_date'] ?? null,
+            'return_date' => $row['return_date'] ?? null,
+            'mothers_count' => $row['mothers_count'] ?? null,
             'rows' => [],
         ];
     }
@@ -129,7 +133,7 @@ $dateText = static function (?string $value): string {
 $amountText = static fn(mixed $value): string => number_format((int) $value);
 $escape = static fn(mixed $value): string => htmlspecialchars((string) ($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-$newHeaders = ['الرقم','إسم الكفيل','تاريخ الانضمام','إسم الأم','إسم اليتيم','قيمة الكفالة','الخدمات','نوع التبرع','قيمة التبرع','بواسطة','المشرف','ملاحظات'];
+$newHeaders = ['الرقم','إسم الكفيل','ملف','تاريخ الانضمام','تاريخ الرجوع','عدد الأمهات','إسم الأم','إسم اليتيم','قيمة الكفالة','الخدمات','نوع التبرع','قيمة التبرع','بواسطة','المشرف','ملاحظات'];
 $departureHeaders = ['الرقم','ملف','إسم الكفيل','تاريخ المغادرة','عدد الأيتام','قيمة الكفالة','خدمات','آخر سداد','ملاحظات'];
 $newFlatRows = [];
 $serial = 0;
@@ -143,7 +147,8 @@ foreach ($sponsors as $sponsor) {
     $sponsorNote = implode("\n", array_keys($sponsorNotes));
     foreach ($sponsor['rows'] as $rowIndex => $row) {
         $newFlatRows[] = [
-            $serial, $sponsor['sponsor_name'], $dateText($sponsor['entry_date']),
+            $serial, $sponsor['sponsor_name'], (string) ($sponsor['file_number'] ?? ''), $dateText($sponsor['return_date'] ? $sponsor['original_joining_date'] : ($sponsor['original_joining_date'] ?: $sponsor['entry_date'])),
+            $dateText($sponsor['return_date']), $sponsor['mothers_count'] === null ? '' : (int) $sponsor['mothers_count'],
             $row['mother_name'], $row['orphan_name'], (int) $row['sponsorship_amount'],
             (int) $row['services_amount'], $row['other_donation_types'], $row['other_donation_amounts'],
             $row['entered_by'], $row['supervisor_name'], $rowIndex === 0 ? $sponsorNote : '',
@@ -156,7 +161,7 @@ foreach ($departures as $i => $row) {
         $i + 1, $row['file_number_snapshot'], $row['sponsor_name'],
         $dateText($row['departure_date']), $row['orphan_count_snapshot'] === null ? '' : (int) $row['orphan_count_snapshot'],
         (int) $row['sponsorship_amount_snapshot'], $row['services_amount_snapshot'] === null ? '' : (int) $row['services_amount_snapshot'],
-        $row['last_paid_month'],
+        mde_month_label($row['last_paid_month']),
         implode("\n", array_filter([
             trim((string) ($row['reason'] ?? '')) !== '' ? 'سبب المغادرة: ' . trim((string) $row['reason']) : '',
             trim((string) ($row['notes'] ?? '')) !== '' ? 'ملاحظات: ' . trim((string) $row['notes']) : '',
@@ -179,9 +184,9 @@ if ($format === 'csv') {
         fputcsv($out, ['كفلاء جدد ' . $year]);
         fputcsv($out, $newHeaders);
         foreach ($newFlatRows as $row) fputcsv($out, array_map($csvSafe, $row));
-        $newTotalSponsorship = array_sum(array_column($newFlatRows, 5));
-        $newTotalServices = array_sum(array_column($newFlatRows, 6));
-        fputcsv($out, array_map($csvSafe, ['', '', '', '', 'الإجمالي', $newTotalSponsorship, $newTotalServices, '', '', '', '', '']));
+        $newTotalSponsorship = array_sum(array_column($newFlatRows, 8));
+        $newTotalServices = array_sum(array_column($newFlatRows, 9));
+        fputcsv($out, array_map($csvSafe, ['', '', '', '', '', '', '', 'الإجمالي', $newTotalSponsorship, $newTotalServices, '', '', '', '', '']));
     }
     if ($reportType !== 'new') {
         if ($reportType === 'both') fputcsv($out, []);
@@ -223,9 +228,9 @@ foreach ($newFlatRows as $row) {
     foreach ($row as $value) $html .= '<td>' . $escape(is_int($value) ? $amountText($value) : $value) . '</td>';
     $html .= '</tr>';
 }
-$newTotalSponsorship = array_sum(array_column($newFlatRows, 5));
-$newTotalServices = array_sum(array_column($newFlatRows, 6));
-$html .= '<tr style="font-weight:bold;background-color:#e2f0e6"><td colspan="5">الإجمالي</td><td>' . $amountText($newTotalSponsorship) . '</td><td>' . $amountText($newTotalServices) . '</td><td colspan="5"></td></tr></table>';
+$newTotalSponsorship = array_sum(array_column($newFlatRows, 8));
+$newTotalServices = array_sum(array_column($newFlatRows, 9));
+$html .= '<tr style="font-weight:bold;background-color:#e2f0e6"><td colspan="8">الإجمالي</td><td>' . $amountText($newTotalSponsorship) . '</td><td>' . $amountText($newTotalServices) . '</td><td colspan="5"></td></tr></table>';
 }
 if ($reportType !== 'new') {
 $html .= '<br/><h3>كفلاء طلعوا ' . $escape($year) . '</h3><table border="1" cellpadding="4"><tr style="background-color:#17365d;color:#ffffff;font-weight:bold">';

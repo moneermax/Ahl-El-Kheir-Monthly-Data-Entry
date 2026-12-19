@@ -10,7 +10,7 @@ assert.ok(parser, 'parser API should be available for tests');
 const importHelpers = context.window.MDEWhatsAppImportHelpers;
 assert.ok(importHelpers, 'browser import helpers should be available for regression tests');
 assert.equal(importHelpers.normalizePersonnelName('هناء خلف الله'), 'هناء', 'confirmed full-name alias resolves to the canonical short dropdown name');
-const entryPageSource = fs.readFileSync('pages/entry.php', 'utf8');
+const entryPageSource = fs.readFileSync('pages/entry.php', 'utf8') + '\n' + fs.readFileSync('includes/save_entry_record.php', 'utf8');
 const departurePageSource = fs.readFileSync('pages/departures.php', 'utf8');
 const importSource = fs.readFileSync('assets/js/whatsapp-import.js', 'utf8');
 const entryRegisterSource = fs.readFileSync('assets/js/entry-register.js', 'utf8');
@@ -26,6 +26,14 @@ const departureReviewSource = fs.readFileSync('assets/js/departure-review.js', '
 const manageSource = fs.readFileSync('pages/manage.php', 'utf8');
 const schemaSource = fs.readFileSync('database/schema.sql', 'utf8');
 const departureMigrationSource = fs.readFileSync('database/migrations/014_separate_departure_workflow.sql', 'utf8');
+const returnMigrationSource = fs.readFileSync('database/migrations/015_returning_sponsors.sql', 'utf8');
+assert.ok(schemaSource.includes('original_joining_date DATE NULL') && schemaSource.includes('return_date DATE NULL') && schemaSource.includes('mothers_count SMALLINT UNSIGNED NULL'), 'fresh sponsor schema stores original joining date, return date and mothers count separately');
+assert.ok(returnMigrationSource.includes('ADD COLUMN original_joining_date') && returnMigrationSource.includes('ADD COLUMN return_date') && returnMigrationSource.includes('ADD COLUMN mothers_count'), 'migration 015 adds the return metadata columns');
+assert.ok(returnMigrationSource.includes('CREATE TABLE IF NOT EXISTS mde_sponsor_return_archives'), 'unmatched returns have a metadata-only archive table');
+assert.ok(entryPageSource.includes('$isReturn = $returnDate !==') && entryPageSource.includes('INSERT INTO mde_sponsor_return_archives'), 'return registration is distinct from ordinary sponsor matching and archives unmatched departures');
+assert.ok(entryPageSource.includes('MIN(rel.start_date) AS first_start_date') && entryPageSource.includes('GROUP BY sp.id, sp.file_number'), 'original joining date is derived from the earliest sponsorship episode without aggregating ambiguous sponsor identities');
+assert.ok(reportPageSource.includes('sp.original_joining_date, sp.return_date, sp.mothers_count') && exportSource.includes('sp.original_joining_date, sp.return_date, sp.mothers_count'), 'on-screen and downloadable reports include the return metadata');
+
 assert.ok(departurePageSource.includes('INSERT INTO mde_sponsor_departures'), 'departure form writes to its own departure table');
 assert.doesNotMatch(departurePageSource, /mde_sponsors|mde_sponsorships|sponsor_id|sponsor_mode/, 'departure save must not read or mutate sponsor-registration tables or IDs');
 assert.ok(departurePageSource.includes('sponsor_name_snapshot') && departurePageSource.includes('file_number_snapshot'), 'departure records store their own name and file snapshots');
@@ -40,7 +48,7 @@ assert.ok(departureMigrationSource.includes('DROP FOREIGN KEY fk_mde_departures_
 const departureTable = schemaSource.slice(schemaSource.indexOf('CREATE TABLE IF NOT EXISTS mde_sponsor_departures'), schemaSource.indexOf('-- Stores before/after snapshots'));
 assert.ok(departureTable.includes('sponsor_name_snapshot VARCHAR(255) NOT NULL') && !departureTable.includes('sponsor_id'), 'fresh schemas store departures independently using required snapshots');
 assert.ok(reportPageSource.includes('d.reason, d.notes') && reportPageSource.includes('سبب المغادرة'), 'on-screen departure reports display reason and notes separately');
-assert.ok(exportSource.includes('d.reason, d.notes') && exportSource.includes("'سبب المغادرة'"), 'CSV and PDF exports display reason and notes separately');
+assert.ok(exportSource.includes('d.reason, d.notes') && exportSource.includes('سبب المغادرة:') && exportSource.includes('ملاحظات:'), 'CSV and PDF exports preserve both departure reason and notes in the notes cell');
 assert.ok(fs.readFileSync('includes/xlsx_template_export.php', 'utf8').includes("$row['reason'] ?? ''"), 'Excel export has a separate reason column');
 assert.ok(departureImportSource.includes('MDEDepartureReview.replace(records)') && departureImportSource.includes('whatsappLoadDepartures'), 'one action loads every parsed departure into the shared review list');
 assert.doesNotMatch(departureImportSource, /sponsor_id|mde_sponsors|resolveDepartureSponsor/, 'departure importer must not match against sponsor registration');
@@ -68,7 +76,7 @@ assert.ok(duplicateWarningSource.includes('فسيتخطاه الحفظ ولن ي
 assert.ok(duplicateWarningSource.includes('فسيُوقف الحفظ للمراجعة'), 'duplicate warning explains that differing amounts stop the save');
 assert.ok(entryPageSource.includes("$link['status'] === 'ended'"), 'historical monthly entries must reuse the sponsorship episode whose dates cover the entry');
 assert.ok(entryPageSource.includes('$futureLinks'), 'an earlier entry must not be attached to a later sponsorship episode');
-assert.doesNotMatch(entryPageSource, /mde_sponsor_departures|recorded_end_date/, 'sponsor entry must not read or be changed by departure history');
+assert.doesNotMatch(entryPageSource, /(?:INSERT|UPDATE|DELETE)\s+INTO?\s+mde_sponsor_departures|recorded_end_date/, 'return lookup may read departure snapshots but must never mutate them or add a departure relationship');
 assert.ok(!reportPageSource.includes('duplicate_in_other_month') && !reportPageSource.includes('مكرر في شهر آخر'), 'cross-month departures are valid monthly records and must not be labeled as duplicates in the report');
 assert.ok(!exportSource.includes('duplicate_in_other_month') && !exportSource.includes('مكرر في شهر آخر'), 'downloaded reports must preserve valid cross-month departure rows without duplicate warnings');
 assert.ok(exportSource.includes('$departures = $departureStmt->fetchAll();') && !exportSource.includes('مكرر في شهر آخر'), 'XLSX/CSV/PDF exports must preserve monthly departure rows without injecting cross-month duplicate text');
@@ -888,8 +896,8 @@ assert.deepEqual(Array.from(twoSponsorRecords, r => r.services), ['5000', '5000'
 assert.ok(twoSponsorRecords.every(r => r.date === ''), 'the parser must not invent a joining date absent from the source message');
 assert.ok(twoSponsorRecords.every(r => !r.unrecognizedLines.some(line => /سجا بلال|عبدالله بلال|ابراهيم علي|وجن مسعود|عثمان مسعود/u.test(line))), 'numbered orphan continuation lines must not remain in the unclassified warning');
 
-assert.ok(importSource.includes("function hasRequiredFields(record){return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0;}"), 'a sponsor record with complete family names can be loaded for review when the joining date is missing');
-assert.ok(importSource.includes('تاريخ الانضمام غير موجود في الرسالة؛ أدخله يدوياً قبل الحفظ.'), 'missing joining dates must be called out after loading and not silently inferred');
+assert.ok(importSource.includes("function hasRequiredFields(record){return !!record.sponsor&&Parser.hasMotherNames(record)&&record.orphans.length>0&&(!record.isReturn||(!!record.returnDate&&!!record.mothersCount));}"), 'ordinary sponsors can load without a parsed joining date while return messages require both explicit return fields');
+assert.ok(fs.readFileSync('assets/js/whatsapp-parser.js', 'utf8').includes('التاريخ غير محسوم؛ يلزم سياق سنة صالح أو تاريخ كامل'), 'missing joining dates must be called out and not silently inferred');
 
 
 const singleWordOrphansMessage = `الكفيل :بيان محمد السماني
@@ -1242,5 +1250,75 @@ assert.deepEqual(Array.from(compactTreeCancellation, record => record.lastPaid),
 assert.deepEqual(Array.from(compactTreeCancellation, record => record.reason), ['مافي رد', 'مافي رد']);
 assert.ok(compactTreeCancellation.every(record => record.notes.includes('داخله قروب')), 'group status is retained as a note for both records');
 assert.ok(compactTreeCancellation.every(record => record.entered === '' && record.supervisor === ''), 'unprovided operator and supervisor fields remain empty');
+
+const returningSponsorMessage = `الكفيل : مهند عبدالله احمد
+الأم : هنده مصطفي محمد
+اليتيم : عوض محمد
+المبلغ : 10000
+خدمات: 2000
+تاريخ الرجوع : 18/12/2026
+عدد الأمهات : 1
+ملف : 2025
+عن طريق مها
+مشرفه ح مها`;
+const returningSponsor = parser.entry(returningSponsorMessage, 0);
+assert.equal(returningSponsor.isReturn, true, 'return messages must be explicitly marked for the save workflow');
+assert.equal(returningSponsor.returnDate, '2026-12-18', 'return date must be parsed separately from the original joining date');
+assert.equal(returningSponsor.mothersCount, '1', 'returning sponsor mothers count must be parsed explicitly');
+assert.equal(returningSponsor.date, '2026-12-18', 'return date remains the monthly entry date when no separate entry date is supplied');
+const returningPayload = parser.buildEntryFormPayload(returningSponsor);
+assert.equal(returningPayload.fields.returnDate, '2026-12-18', 'return date must survive payload construction');
+assert.equal(returningPayload.fields.mothersCount, '1', 'mothers count must survive payload construction');
+const ordinarySponsor = parser.entry('الكفيل: ناصر كباشي احمد\nالأم: عائشة محمد\nاليتيم: سارة محمد\nتاريخ الانضمام: 03/11/2026', 0);
+assert.equal(ordinarySponsor.isReturn, false, 'ordinary sponsor imports must not be marked as returns');
+assert.equal(ordinarySponsor.returnDate, '', 'ordinary sponsor imports must not be marked as returns');
+assert.equal(ordinarySponsor.mothersCount, '', 'ordinary sponsor imports must not acquire an inferred mothers count');
+const incompleteReturn = parser.entry('الكفيل: مهند عبدالله احمد\nالأم: هنده مصطفي محمد\nاليتيم: عوض محمد\nتاريخ الرجوع: 18/12\nعدد الأمهات: 1', 0);
+assert.equal(incompleteReturn.isReturn, true, 'an incomplete return must remain classified as a return');
+assert.equal(incompleteReturn.returnDate, '', 'a return date without an explicit year must not be inferred');
+
+// Two returning sponsors in one message: independent metadata, and a joining date
+// written in a return message never becomes the monthly entry date.
+const twoReturnsMessage = `الكفيل: أحمد محمد أحمد الناير
+الأم: التومه ادم محمد
+اليتيم: عبدالمنطلب
+المبلغ: 10000
+خدمات: 2000
+تاريخ الرجوع: 18/12/2026
+عدد الأمهات: 1
+ملف: 2024
+
+الكفيل: محمد عبدالله احمد
+الأم: فاطمة محمد
+اليتيم: عمر محمد
+المبلغ: 15000
+خدمات: 3000
+تاريخ الرجوع: 15/12/2026
+عدد الأمهات: 2
+ملف: 2025
+تاريخ الانضمام: 15/03/2024`;
+const twoReturns = parser.applyMessageLevelFields(parser.split(twoReturnsMessage).map((part, index) => parser.entry(part, index, '2026-12-18')), twoReturnsMessage);
+assert.equal(twoReturns.length, 2, 'two sponsor labels produce two records');
+assert.deepEqual(Array.from(twoReturns, r => [r.sponsor, r.file, r.returnDate, r.mothersCount, r.sponsorship, r.services]), [
+  ['أحمد محمد أحمد الناير', '2024', '2026-12-18', '1', '10000', '2000'],
+  ['محمد عبدالله احمد', '2025', '2026-12-15', '2', '15000', '3000'],
+], 'each returning sponsor keeps its own return date, count, file and amounts');
+assert.deepEqual(Array.from(twoReturns, r => r.date), ['2026-12-18', '2026-12-15'], 'monthly entry date defaults to each sponsor\'s own return date');
+assert.equal(twoReturns[1].reportedJoiningDate, '2024-03-15', 'a joining date written in a return message is kept for review only');
+assert.notEqual(twoReturns[1].date, '2024-03-15', 'a joining date in a return message must never become the monthly entry date');
+const twoReturnPayloads = twoReturns.map(r => parser.buildEntryFormPayload(r));
+assert.deepEqual(Array.from(twoReturnPayloads, p => [p.fields.date, p.fields.returnDate, p.fields.mothersCount, p.isReturn]), [
+  ['2026-12-18', '2026-12-18', '1', true], ['2026-12-15', '2026-12-15', '2', true],
+], 'payloads are independent per sponsor');
+const returnWithEntryDate = parser.entry('الكفيل: مهند عبدالله احمد\nالأم: هنده مصطفي محمد\nاليتيم: عوض محمد\nتاريخ الرجوع: 18/12/2026\nعدد الأمهات: 1\nتاريخ الإدخال: 20/12/2026', 0);
+assert.equal(returnWithEntryDate.date, '2026-12-20', 'an explicit entry date in a return message is used as the monthly entry date');
+assert.equal(returnWithEntryDate.returnDate, '2026-12-18', 'the return date stays separate from an explicit entry date');
+const ordinaryWithJoining = parser.entry('الكفيل: مهند عبدالله احمد\nالأم: هنده مصطفي محمد\nاليتيم: عوض محمد\nتاريخ الانضمام: 05/12/2026', 0);
+assert.equal(ordinaryWithJoining.date, '2026-12-05', 'ordinary sponsors keep using the joining-date label as before');
+assert.equal(ordinaryWithJoining.reportedJoiningDate, '', 'ordinary sponsors get no reported joining date');
+const onlyCount = parser.entry('الكفيل: مهند عبدالله احمد\nالأم: هنده مصطفي محمد\nاليتيم: عوض محمد\nعدد الأمهات: 2', 0);
+assert.equal(onlyCount.isReturn, true, 'a mothers count without a return date is still treated as an incomplete return, not an ordinary sponsor');
+assert.ok(onlyCount.warnings.some(w => w.includes('تاريخ الرجوع')), 'missing return date is reported');
+assert.ok(importSource.includes('NAME_SELECTOR=/^\\[name='), 'batch operator/supervisor selectors use a working [name=...] pattern');
 
 console.log('WhatsApp parser tests passed.');

@@ -41,7 +41,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         exit('تعذر إنشاء ملف Excel مؤقت.');
     }
 
-    $buildWorksheet = static function (string $path, int $columnCount, array $rows, array $dynamicMerges, string $title, ?array $total = null, int $totalTemplateRow = 207, array $wrapColumns = [], array $columnWidths = [], array $dateColumns = [], array $numericColumns = []) use ($columnIndex, $columnName, $workDir): void {
+    $buildWorksheet = static function (string $path, int $columnCount, array $rows, array $dynamicMerges, string $title, ?array $total = null, int $totalTemplateRow = 207, array $wrapColumns = [], array $columnWidths = [], array $dateColumns = [], array $numericColumns = [], bool $returnColumns = false) use ($columnIndex, $columnName, $workDir): void {
         $dom = new DOMDocument('1.0', 'UTF-8');
         $dom->preserveWhiteSpace = false;
         if (!$dom->load($path)) throw new RuntimeException('تعذر قراءة ورقة Excel.');
@@ -60,6 +60,30 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         if (!($prototype instanceof DOMElement)) throw new RuntimeException('صف تنسيق البيانات غير موجود.');
         if ($total !== null && !($totalPrototype instanceof DOMElement)) throw new RuntimeException('صف الإجمالي الأصلي غير موجود في القالب.');
+        // Give the appended return columns (M, N) the bordered style of the notes column (L)
+        // before column styles are derived; otherwise they fall back to Excel's unformatted style 0.
+        if ($returnColumns) {
+            foreach ([$prototype, $totalPrototype] as $styledRow) {
+                if (!($styledRow instanceof DOMElement)) continue;
+                $existing = [];
+                $notesCell = null;
+                foreach ($styledRow->childNodes as $cell) {
+                    if (!($cell instanceof DOMElement) || $cell->localName !== 'c' || !preg_match('/^([A-Z]+)(\d+)$/', $cell->getAttribute('r'), $m)) continue;
+                    $existing[$m[1]] = true;
+                    if ($m[1] === 'L') $notesCell = $cell;
+                }
+                if (!$notesCell) continue;
+                preg_match('/(\d+)$/', $notesCell->getAttribute('r'), $rowMatch);
+                foreach (['M', 'N', 'O'] as $column) {
+                    if (isset($existing[$column])) continue;
+                    $newCell = $notesCell->cloneNode(true);
+                    while ($newCell->firstChild) $newCell->removeChild($newCell->firstChild);
+                    $newCell->removeAttribute('t');
+                    $newCell->setAttribute('r', $column . $rowMatch[1]);
+                    $styledRow->appendChild($newCell);
+                }
+            }
+        }
 
         // Add wrapped text styles derived from each column's existing template style.
         $wrapStyleByColumn = [];
@@ -184,6 +208,62 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             }
         };
 
+        $extendColumns = static function (?DOMElement $row, string $rowNumber) use ($dom, $ns): void {
+            if (!$row) return;
+            foreach (['M', 'N', 'O'] as $column) {
+                $exists = false;
+                foreach ($row->childNodes as $cell) {
+                    if ($cell instanceof DOMElement && $cell->localName === 'c' && preg_match('/^([A-Z]+)/', $cell->getAttribute('r'), $match) && $match[1] === $column) {
+                        $exists = true;
+                        break;
+                    }
+                }
+                if ($exists) continue;
+                $sourceCell = null;
+                foreach ($row->childNodes as $cell) {
+                    if ($cell instanceof DOMElement && $cell->localName === 'c' && preg_match('/^([A-Z]+)/', $cell->getAttribute('r'), $match) && $match[1] === 'L') {
+                        $sourceCell = $cell;
+                        break;
+                    }
+                }
+                $newCell = $sourceCell ? $sourceCell->cloneNode(true) : $dom->createElementNS($ns, 'c');
+                $newCell->setAttribute('r', $column . $rowNumber);
+                while ($newCell->firstChild) $newCell->removeChild($newCell->firstChild);
+                $row->appendChild($newCell);
+            }
+        };
+        // Return date (M) and mothers count (N) belong to the new-sponsor sheet only.
+        if ($returnColumns) {
+        $extendColumns($prototype, '5');
+        if ($totalPrototype instanceof DOMElement) $extendColumns($totalPrototype, (string) $totalTemplateRow);
+        foreach ([$prototype, $totalPrototype] as $extendedRow) {
+            if (!($extendedRow instanceof DOMElement)) continue;
+            foreach ($extendedRow->childNodes as $cell) {
+                if (!($cell instanceof DOMElement) || $cell->localName !== 'c') continue;
+                if ($cell->getAttribute('r') === 'M5' || preg_match('/^M\\d+$/', $cell->getAttribute('r'))) {
+                    if (isset($dateStyleByColumn['C'])) $cell->setAttribute('s', (string)$dateStyleByColumn['C']);
+                } elseif (preg_match('/^[NO]\\d+$/', $cell->getAttribute('r'))) {
+                    if (isset($numericStyleByColumn['F'])) $cell->setAttribute('s', (string)$numericStyleByColumn['F']);
+                }
+            }
+        }
+        // Like the template's other headings, the label sits in row 3 and is merged over row 4.
+        foreach ($headers as $headerRow) {
+            $headerNumber = $headerRow instanceof DOMElement ? (int)$headerRow->getAttribute('r') : 0;
+            if ($headerNumber !== 3 && $headerNumber !== 4) continue;
+            $extendColumns($headerRow, (string) $headerNumber);
+            if ($headerNumber !== 3) continue;
+            foreach (['M'=>'تاريخ الرجوع','N'=>'عدد الأمهات','O'=>'رقم الملف'] as $column=>$label) {
+                foreach ($headerRow->childNodes as $cell) {
+                    if ($cell instanceof DOMElement && $cell->localName === 'c' && $cell->getAttribute('r') === $column . '3') {
+                        $writeCell($cell, $label, 'text');
+                        break;
+                    }
+                }
+            }
+        }
+        }
+
         // Resolve widths before row-height estimation; the former placement below
         // meant wrapped rows always used the fallback width instead of template widths.
         $effectiveColumnWidths = $columnWidths;
@@ -264,6 +344,21 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             }
             $sheetData->parentNode->insertBefore($colsNode, $sheetData);
         }
+        if ($returnColumns && $columnWidths === [] && $oldCols instanceof DOMElement) {
+            $covered = [];
+            foreach ($oldCols->childNodes as $col) {
+                if ($col instanceof DOMElement && $col->localName === 'col') for ($n = (int) $col->getAttribute('min'); $n <= (int) $col->getAttribute('max'); $n++) $covered[$n] = $col;
+            }
+            foreach ([13 => '13', 14 => '9', 15 => '9'] as $columnNumber => $width) {
+                if (isset($covered[$columnNumber])) continue;
+                $colNode = isset($covered[12]) ? $covered[12]->cloneNode(true) : $dom->createElementNS($ns, 'col');
+                $colNode->setAttribute('min', (string) $columnNumber);
+                $colNode->setAttribute('max', (string) $columnNumber);
+                $colNode->setAttribute('width', $width);
+                $colNode->setAttribute('customWidth', '1');
+                $oldCols->appendChild($colNode);
+            }
+        }
         $mergeNode=$dom->getElementsByTagNameNS($ns,'mergeCells')->item(0);
         if (!$mergeNode) {
             $mergeNode=$dom->createElementNS($ns,'mergeCells');
@@ -273,6 +368,14 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $existingMerge=$mergeNode->childNodes->item($mergeIndex);
             if ($existingMerge instanceof DOMElement && $existingMerge->localName==='mergeCell' && preg_match('/[A-Z]+([0-9]+)/',$existingMerge->getAttribute('ref'),$match) && (int)$match[1]>=5) {
                 $mergeNode->removeChild($existingMerge);
+            }
+        }
+        if ($returnColumns) {
+            // Stretch the title bands over the return columns.
+            foreach ($mergeNode->childNodes as $existingMerge) {
+                if ($existingMerge instanceof DOMElement && in_array($existingMerge->getAttribute('ref'), ['C1:L1', 'C2:L2'], true)) {
+                    $existingMerge->setAttribute('ref', str_replace(':L', ':O', $existingMerge->getAttribute('ref')));
+                }
             }
         }
         foreach (array_values(array_unique($dynamicMerges)) as $ref) {
@@ -321,7 +424,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             if (isset($sponsor['sponsor_id'])) $uniqueSponsorIds[(string) $sponsor['sponsor_id']] = true;
             $first=$excelRow;
             $last=$first+$count-1;
-            foreach (['A','B','C','L'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
+            foreach (['A','B','C','L','M','N','O'] as $col) if ($last>$first) $merges1[]=$col.$first.':'.$col.$last;
             // Notes are sponsor-level in the monthly report: retain one visible value
             // and merge its cell across every orphan row belonging to this sponsor.
             $sponsorNotes = [];
@@ -374,7 +477,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 $rows1[]=[
                     $i===0 ? $sponsorIndex+1 : null,
                     $i===0 ? (string)($sponsor['sponsor_name'] ?? '') : null,
-                    $i===0 ? $excelDate(is_string($sponsor['entry_date'] ?? null)?$sponsor['entry_date']:null) : null,
+                    $i===0 ? $excelDate(is_string($sponsor['return_date'] ?? null) && $sponsor['return_date'] !== '' ? ($sponsor['original_joining_date'] ?? null) : (($sponsor['original_joining_date'] ?? null) ?: ($sponsor['entry_date'] ?? null))) : null,
                     $row['mother_name'] ?? '',
                     $row['orphan_name'] ?? '',
                     (int)($row['sponsorship_amount'] ?? 0),
@@ -384,6 +487,9 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                     $row['entered_by'] ?? '',
                     $row['supervisor_name'] ?? '',
                     $i===0 ? $sponsorNote : null,
+                    $i===0 ? $excelDate(is_string($sponsor['return_date'] ?? null)?$sponsor['return_date']:null) : null,
+                    $i===0 && ($sponsor['mothers_count'] ?? null) !== null ? (int)$sponsor['mothers_count'] : null,
+                    $i===0 ? (is_numeric($sponsor['file_number'] ?? null) ? (int)$sponsor['file_number'] : (string)($sponsor['file_number'] ?? '')) : null,
                 ];
             }
             // Operator and supervisor remain independent row-level fields.
@@ -394,7 +500,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
             $excelRow+=$count;
         }
 
-        $total1=[0=>'الإجمالي',5=>$sumSponsorship1,6=>$sumServices1,8=>$sumDonations1,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41,'J'=>41,'K'=>41,'L'=>41]];
+        $total1=[0=>'الإجمالي',5=>$sumSponsorship1,6=>$sumServices1,8=>$sumDonations1,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41,'J'=>41,'K'=>41,'L'=>41,'M'=>41,'N'=>41,'O'=>41]];
         $merges1[]='A'.$excelRow.':E'.$excelRow;
 
         $rows2=[];
@@ -410,7 +516,7 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 ($row['orphan_count_snapshot'] ?? null) === null ? null : (int)$row['orphan_count_snapshot'],
                 (int)($row['sponsorship_amount_snapshot'] ?? 0),
                 ($row['services_amount_snapshot'] ?? null) === null ? null : (int)$row['services_amount_snapshot'],
-                $row['last_paid_month'] ?? '',
+                mde_month_label($row['last_paid_month'] ?? null),
                 implode("\n", array_filter([
                     trim((string)($row['reason'] ?? '')) !== '' ? 'سبب المغادرة: ' . trim((string)$row['reason']) : '',
                     trim((string)($row['notes'] ?? '')) !== '' ? 'ملاحظات: ' . trim((string)$row['notes']) : '',
@@ -419,7 +525,10 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
         }
         $total=[0=>'المجموع',5=>$sumSponsorship,6=>$sumServices,'_styles'=>['A'=>114,'B'=>115,'C'=>115,'D'=>115,'E'=>116,'F'=>54,'G'=>54,'H'=>69,'I'=>41]];
         $merges2=['A'.(5+count($rows2)).':E'.(5+count($rows2))];
-        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',12,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L'],[],['C']);
+        $merges1[]='M3:M4';
+        $merges1[]='N3:N4';
+        $merges1[]='O3:O4';
+        $buildWorksheet($workDir.'/xl/worksheets/sheet1.xml',15,$rows1,$merges1,$monthTitle,$total1,207,['B','D','E','H','I','J','K','L','M'],[],['C','M'],['F','N','O'],true);
         $buildWorksheet($workDir.'/xl/worksheets/sheet2.xml',9,$rows2,$merges2,$monthTitle,$total,118,['C','H','I'],[],['D'],['B']);
 
         $dashboardStats = [
@@ -760,13 +869,13 @@ function mde_export_xlsx_from_template(string $monthInput, array $sponsors, arra
                 $sheet->setAttribute('state', ($reportType === 'new') === $isNewSheet ? 'visible' : 'hidden');
             }
             foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'workbookView') as $view) {
-                if ($view instanceof DOMElement) $view->setAttribute('activeTab', $reportType === 'new' ? '0' : '2');
+                if ($view instanceof DOMElement) $view->setAttribute('activeTab', $reportType === 'new' ? '1' : '2');
             }
         }
-        foreach ($workbookDom->getElementsByTagNameNS($mainNs,'definedName') as $definedName) {
+        foreach ($workbookDom->getElementsByTagNameNS($mainNs, 'definedName') as $definedName) {
             if (!($definedName instanceof DOMElement) || $definedName->getAttribute('name') !== '_xlnm.Print_Area') continue;
             if ($definedName->getAttribute('localSheetId') === '0') {
-                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$L$' . (5 + count($rows1));
+                $definedName->textContent = "'كفلاء جدد2026'!" . '$A$1:$O$' . (5 + count($rows1));
             } elseif ($definedName->getAttribute('localSheetId') === '1') {
                 $definedName->textContent = "'كفلاء طلعو2026'!" . '$A$1:$I$' . (5 + count($rows2));
             }

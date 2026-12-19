@@ -1,5 +1,14 @@
 # Monthly Data Entry — Project Status
 
+## Returning sponsor workflow — 2026-12-18
+
+The return-entry implementation is in progress on `feat/whatsapp-multi-sponsor-entry`. Explicit WhatsApp fields `تاريخ الرجوع` and `عدد الأمهات` are parsed and carried through single and batch submission. Return records are inserted as new sponsor master records; the old sponsor/departure data is not modified. A matching departure snapshot is resolved by sponsor name and, when needed, file number. The original joining date is taken from the earliest historical sponsorship start date. Ambiguous or missing historical identity/date data stops the save. If no departure snapshot matches, a metadata-only row is written to `mde_sponsor_return_archives`; it contains no family or financial records.
+
+Migration 015 must be applied once to existing databases after migration 014. The on-screen, CSV, PDF, and XLSX reports include return date and mothers count; the original joining date is shown separately. The XLSX template retains its existing columns and appends the two return columns.
+
+**Verification status:** Source changes have been committed to the feature branch, but PHP lint, JavaScript syntax/regression tests, MariaDB migration execution, and browser/save testing have not been run in this session. Do not treat this workflow as verified or production-ready until those checks pass.
+
+
 **Repository:** `moneermax/Ahl-El-Kheir-Monthly-Data-Entry`  
 **Branch:** `main` only  
 **Local path:** `/opt/lampp/htdocs/MonthlyDataEntry`  

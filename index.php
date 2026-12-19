@@ -30,6 +30,7 @@ unset($_SESSION['mde_flash']);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= mde_h($pages[$page]['title']) ?> | أداة البيانات الشهرية</title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=1">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -105,6 +106,7 @@ unset($_SESSION['mde_flash']);
           .departure-sheet .col-name{width:13%}.departure-sheet .col-text{width:9%}
         }
 </style>
+    <link rel="stylesheet" href="assets/css/app.css?v=<?= (int) @filemtime(__DIR__ . '/assets/css/app.css') ?>">
 </head>
 <body>
 <nav class="navbar navbar-expand-lg navbar-dark mb-4">
@@ -120,7 +122,8 @@ unset($_SESSION['mde_flash']);
   </div>
  </div>
 </nav>
-<main class="<?= in_array($page, ['entry', 'departures'], true) ? 'container-fluid entry-page-wrap' : 'container page-wrap' ?> pb-5">
+<?php $pageClass = str_starts_with($page, 'reports') ? 'page-reports' : 'page-' . $page; ?>
+<main class="container-fluid entry-page-wrap <?= mde_h($pageClass) ?> pb-5">
  <?php if ($flash): ?>
   <div class="alert alert-<?= mde_h($flash['type']) ?>"><?= mde_h($flash['message']) ?></div>
  <?php endif; ?>

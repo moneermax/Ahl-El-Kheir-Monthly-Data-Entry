@@ -3,293 +3,66 @@ declare(strict_types=1);
 
 $error = '';
 require_once __DIR__ . '/../includes/reference_options.php';
+require_once __DIR__ . '/../includes/save_entry_record.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         mde_verify_csrf();
-        $sponsorName = trim((string) ($_POST['sponsor_name'] ?? ''));
-        $fileNumber = trim((string) ($_POST['file_number'] ?? ''));
-        $sponsorTypeInput = trim((string) ($_POST['sponsor_type'] ?? ''));
-        if (!in_array($sponsorTypeInput, ['', 'individual', 'tree'], true)) {
-            throw new InvalidArgumentException('اختر نوع الكفيل بصورة صحيحة.');
-        }
-        $sponsorType = $sponsorTypeInput !== '' ? $sponsorTypeInput : 'individual';
-        $entryDate = (string) ($_POST['entry_date'] ?? '');
-        $enteredBy = trim((string) ($_POST['entered_by'] ?? ''));
-        $supervisor = trim((string) ($_POST['supervisor_name'] ?? ''));
-        $notes = trim((string) ($_POST['notes'] ?? ''));
-        $families = $_POST['families'] ?? [];
-        if (!is_array($families)) {
-            throw new InvalidArgumentException('بيانات الأسر غير صالحة.');
-        }
-
-        $expectedSponsorship = trim((string) ($_POST['expected_sponsorship_total'] ?? ''));
-        $expectedServices = trim((string) ($_POST['expected_services_total'] ?? ''));
-        $actualSponsorship = 0;
-        $actualServices = 0;
-        foreach ($families as $family) {
-            foreach (($family['orphans'] ?? []) as $orphan) {
-                $amountCheck = filter_var($orphan['amount'] ?? null, FILTER_VALIDATE_INT);
-                $servicesCheck = filter_var($orphan['services'] ?? 0, FILTER_VALIDATE_INT);
-                if ($amountCheck === false || $amountCheck < 0 || $servicesCheck === false || $servicesCheck < 0) {
-                    throw new InvalidArgumentException('راجع مبالغ الأيتام؛ يجب أن تكون أعداداً صحيحة غير سالبة.');
-                }
-                $actualSponsorship += $amountCheck;
-                $actualServices += $servicesCheck;
+        $batchRaw = trim((string) ($_POST['batch_records'] ?? ''));
+        if ($batchRaw !== '') {
+            $records = json_decode($batchRaw, true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($records) || count($records) < 2 || count($records) > 30) {
+                throw new InvalidArgumentException('قائمة الكفلاء غير صالحة؛ يجب أن تحتوي على سجلين على الأقل.');
             }
+        } else {
+            $records = [$_POST];
         }
-        foreach (['إجمالي الكفالة' => $expectedSponsorship, 'إجمالي الخدمات' => $expectedServices] as $label => $expected) {
-            if ($expected !== '' && (filter_var($expected, FILTER_VALIDATE_INT) === false || (int) $expected < 0)) {
-                throw new InvalidArgumentException($label . ' الوارد يجب أن يكون عدداً صحيحاً غير سالب.');
+        $seenSponsorNames = [];
+        foreach ($records as $index => $record) {
+            if (!is_array($record)) {
+                throw new InvalidArgumentException('بيانات الكفيل رقم ' . ($index + 1) . ' غير صالحة.');
             }
+            $name = preg_replace('/\\s+/u', ' ', trim((string) ($record['sponsor_name'] ?? '')));
+            if ($name === '') {
+                throw new InvalidArgumentException('اسم الكفيل رقم ' . ($index + 1) . ' مطلوب.');
+            }
+            if (isset($seenSponsorNames[$name])) {
+                throw new InvalidArgumentException('اسم الكفيل «' . $name . '» مكرر داخل الدفعة. افصل السجلات المتشابهة وراجعها قبل الحفظ.');
+            }
+            $seenSponsorNames[$name] = true;
         }
-        if ($expectedSponsorship !== '' && $actualSponsorship !== (int) $expectedSponsorship) {
-            throw new InvalidArgumentException('مجموع الكفالات الموزعة على الأيتام لا يطابق إجمالي الكفالة الوارد.');
-        }
-        if ($expectedServices !== '' && $actualServices !== (int) $expectedServices) {
-            throw new InvalidArgumentException('مجموع الخدمات الموزعة على الأيتام لا يطابق إجمالي الخدمات الوارد.');
-        }
-
-        if ($sponsorName === '' || count($families) < 1) {
-            throw new InvalidArgumentException('أدخل اسم الكفيل وأضف بيانات أسرة واحدة على الأقل.');
-        }
-        $month = mde_month_start($entryDate);
         $pdo->beginTransaction();
-
-        // The sponsor name stays editable. Resolve an existing master record by
-        // exact name; when that name is shared, require a file number that selects
-        // exactly one record instead of forcing a dropdown or guessing.
-        $findSponsorStmt = $pdo->prepare(
-            'SELECT id, sponsor_type, file_number
-             FROM mde_sponsors
-             WHERE LOWER(TRIM(sponsor_name)) = LOWER(TRIM(?))
-             ORDER BY id
-             FOR UPDATE'
-        );
-        $findSponsorStmt->execute([$sponsorName]);
-        $sponsorMatches = $findSponsorStmt->fetchAll();
-        $existingSponsor = null;
-
-        if (count($sponsorMatches) === 1) {
-            $existingSponsor = $sponsorMatches[0];
-        } elseif (count($sponsorMatches) > 1) {
-            $normalizeFileNumber = static function (string $value): string {
-                $value = strtr(trim($value), [
-                    '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
-                    '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
-                    '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
-                    '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
-                ]);
-                return preg_replace('/\s+/u', '', $value) ?? $value;
-            };
-            $wantedFileNumber = $normalizeFileNumber($fileNumber);
-            $fileMatches = $wantedFileNumber === '' ? [] : array_values(array_filter(
-                $sponsorMatches,
-                static fn (array $row): bool =>
-                    $normalizeFileNumber((string) ($row['file_number'] ?? '')) === $wantedFileNumber
-            ));
-            if (count($fileMatches) !== 1) {
-                throw new InvalidArgumentException(
-                    'هذا الاسم مسجل لأكثر من كفيل. أدخل رقم الملف المطابق للسجل الصحيح؛ لم يتم اختيار أي سجل تلقائياً ولم يتم إنشاء كفيل جديد.'
-                );
+        $inserted = 0;
+        $skipped = 0;
+        foreach ($records as $index => $record) {
+            if (!is_array($record)) {
+                throw new InvalidArgumentException('بيانات الكفيل رقم ' . ($index + 1) . ' غير صالحة.');
             }
-            $existingSponsor = $fileMatches[0];
+            try {
+                $result = mde_save_entry_record($pdo, $record);
+            } catch (Throwable $recordError) {
+                if ($recordError instanceof PDOException) {
+                    throw $recordError;
+                }
+                throw new InvalidArgumentException('الكفيل رقم ' . ($index + 1) . ': ' . $recordError->getMessage(), 0, $recordError);
+            }
+            $inserted += $result['inserted'];
+            $skipped += $result['skipped'];
         }
-
-        if ($existingSponsor !== null) {
-            $sponsorId = (int) $existingSponsor['id'];
-            $updates = [];
-            $updateValues = [];
-            if ($sponsorTypeInput !== '') {
-                $updates[] = 'sponsor_type = ?';
-                $updateValues[] = $sponsorTypeInput;
-            }
-            if ($fileNumber !== '') {
-                $updates[] = 'file_number = ?';
-                $updateValues[] = $fileNumber;
-            }
-            if ($updates) {
-                $updateValues[] = $sponsorId;
-                $pdo->prepare('UPDATE mde_sponsors SET ' . implode(', ', $updates) . ' WHERE id = ?')
-                    ->execute($updateValues);
-            }
-        } else {
-            $stmt = $pdo->prepare('INSERT INTO mde_sponsors (sponsor_name, sponsor_type, file_number) VALUES (?, ?, ?)');
-            $stmt->execute([$sponsorName, $sponsorType, $fileNumber ?: null]);
-            $sponsorId = (int) $pdo->lastInsertId();
-        }
-
-        // Serialize monthly imports for this sponsor so concurrent requests cannot
-        // race while checking the sponsor/orphan/report-month business key.
-        $lockSponsorStmt = $pdo->prepare('SELECT id FROM mde_sponsors WHERE id = ? FOR UPDATE');
-        $lockSponsorStmt->execute([$sponsorId]);
-        if (!$lockSponsorStmt->fetchColumn()) {
-            throw new RuntimeException('تعذر قفل سجل الكفيل قبل الحفظ. أعد المحاولة.');
-        }
-
-        // Reuse person identities and active sponsor/orphan relationships.
-        // Names are only used for exact lookup; ambiguous matches stop the whole transaction.
-        $findMotherStmt = $pdo->prepare('SELECT id FROM mde_mothers WHERE mother_name = ? ORDER BY id LIMIT 2 FOR UPDATE');
-        $insertMotherStmt = $pdo->prepare('INSERT INTO mde_mothers (mother_name) VALUES (?)');
-        $findOrphanStmt = $pdo->prepare('SELECT id FROM mde_orphans WHERE mother_id = ? AND orphan_name = ? ORDER BY id LIMIT 2 FOR UPDATE');
-        $insertOrphanStmt = $pdo->prepare('INSERT INTO mde_orphans (mother_id, orphan_name) VALUES (?, ?)');
-        $findLinksStmt = $pdo->prepare("SELECT rel.id, rel.status, rel.start_date, rel.end_date
-            FROM mde_sponsorships AS rel
-            WHERE rel.sponsor_id = ? AND rel.orphan_id = ? ORDER BY rel.id FOR UPDATE");
-        $insertSponsorshipStmt = $pdo->prepare("INSERT INTO mde_sponsorships (sponsor_id, orphan_id, start_date, status) VALUES (?, ?, ?, 'active')");
-        $monthlyStmt = $pdo->prepare('INSERT INTO mde_monthly_sponsorship_entries (sponsorship_id, sponsor_id, orphan_id, report_month, entry_date, sponsorship_amount, services_amount, entered_by, supervisor_name, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        $existingMonthlyStmt = $pdo->prepare('SELECT me.id, me.sponsorship_id, me.entry_date, me.sponsorship_amount, me.services_amount FROM mde_monthly_sponsorship_entries me WHERE me.sponsor_id = ? AND me.orphan_id = ? AND me.report_month = ? ORDER BY me.id FOR UPDATE');
-        $donationStmt = $pdo->prepare('INSERT INTO mde_monthly_other_donations (sponsor_id, sponsorship_id, report_month, donation_date, donation_type, amount, entered_by) VALUES (?, ?, ?, ?, ?, ?, ?)');
-        $existingDonationCountStmt = $pdo->prepare('SELECT COUNT(*) FROM mde_monthly_other_donations WHERE sponsor_id = ? AND sponsorship_id = ? AND report_month = ? AND donation_date = ? AND donation_type = ? AND amount = ?');
-
-        $insertedOrphans = 0;
-        $skippedOrphans = 0;
-        $donationOccurrences = [];
-        $submittedPairs = [];
-        foreach ($families as $family) {
-            $motherName = trim((string) ($family['mother_name'] ?? ''));
-            $orphans = $family['orphans'] ?? [];
-            if ($motherName === '' || !is_array($orphans) || count($orphans) < 1) {
-                throw new InvalidArgumentException('كل أسرة تحتاج اسم الأم وطفلاً واحداً على الأقل.');
-            }
-
-            $findMotherStmt->execute([$motherName]);
-            $motherMatches = $findMotherStmt->fetchAll();
-            if (count($motherMatches) > 1) {
-                throw new InvalidArgumentException('يوجد أكثر من سجل للأم بالاسم نفسه. أوقفنا الحفظ لتجنب دمج أسرتين مختلفتين؛ راجع السجلات أولاً.');
-            }
-            if ($motherMatches) {
-                $motherId = (int) $motherMatches[0]['id'];
-            } else {
-                $insertMotherStmt->execute([$motherName]);
-                $motherId = (int) $pdo->lastInsertId();
-            }
-
-            foreach ($orphans as $orphan) {
-                $orphanName = trim((string) ($orphan['name'] ?? ''));
-                $amount = filter_var($orphan['amount'] ?? null, FILTER_VALIDATE_INT);
-                $services = filter_var($orphan['services'] ?? 0, FILTER_VALIDATE_INT);
-                if ($orphanName === '' || $amount === false || $amount < 0 || $services === false || $services < 0) {
-                    throw new InvalidArgumentException('راجع أسماء الأيتام والمبالغ؛ يجب أن تكون المبالغ أرقاماً صحيحة غير سالبة.');
-                }
-
-                $pairKey = $motherId . "\\0" . strtolower($orphanName);
-                if (isset($submittedPairs[$pairKey])) {
-                    throw new InvalidArgumentException('اليتيم نفسه مكرر في نموذج الإدخال. راجع أسماء الأسر والأيتام قبل الحفظ.');
-                }
-                $submittedPairs[$pairKey] = true;
-
-                $findOrphanStmt->execute([$motherId, $orphanName]);
-                $orphanMatches = $findOrphanStmt->fetchAll();
-                if (count($orphanMatches) > 1) {
-                    throw new InvalidArgumentException('يوجد أكثر من سجل لليتيم بالاسم نفسه تحت الأم المحددة. أوقفنا الحفظ لتجنب ربط سجل خاطئ.');
-                }
-                if ($orphanMatches) {
-                    $orphanId = (int) $orphanMatches[0]['id'];
-                } else {
-                    $insertOrphanStmt->execute([$motherId, $orphanName]);
-                    $orphanId = (int) $pdo->lastInsertId();
-                }
-
-                // The business key is sponsor + orphan + reporting month, not a
-                // particular historical sponsorship episode. Reuse an existing
-                // monthly allocation before considering a new relationship episode.
-                $existingMonthlyStmt->execute([$sponsorId, $orphanId, $month]);
-                $existingMonthlyRows = $existingMonthlyStmt->fetchAll();
-                if (count($existingMonthlyRows) > 1) {
-                    $existingIds = implode(', ', array_map(static fn(array $row): string => (string) $row['id'], $existingMonthlyRows));
-                    throw new InvalidArgumentException('توجد بالفعل عدة إدخالات شهرية لهذا الكفيل واليتيم في شهر التقرير نفسه (السجلات: ' . $existingIds . '). أوقفنا العملية كاملة حتى تتم مراجعة التكرارات الموجودة؛ لم تتم إضافة أي مبلغ.');
-                }
-                $skipMonthlyInsert = false;
-                if ($existingMonthlyRows) {
-                    $existingMonthly = $existingMonthlyRows[0];
-                    if ((int) $existingMonthly['sponsorship_amount'] !== $amount
-                        || (int) $existingMonthly['services_amount'] !== $services) {
-                        throw new InvalidArgumentException('هذا اليتيم مسجل بالفعل في شهر التقرير نفسه، لكن مبالغ الكفالة أو الخدمات مختلفة عن السجل المحفوظ. لم نضف سجلاً ولم نستبدل المبالغ. راجع السجل من صفحة إدارة البيانات وصححه صراحةً بعد المقارنة.');
-                    }
-                    $sponsorshipId = (int) $existingMonthly['sponsorship_id'];
-                    $skipMonthlyInsert = true;
-                    $skippedOrphans++;
-                }
-
-                if (!$skipMonthlyInsert) {
-                    $findLinksStmt->execute([$sponsorId, $orphanId]);
-                    $links = $findLinksStmt->fetchAll();
-                    $eligibleLinks = array_values(array_filter($links, static function (array $link) use ($entryDate): bool {
-                        if ($link['start_date'] > $entryDate) return false;
-                        if ($link['status'] === 'ended' && $link['end_date'] === null) return false;
-                        return $link['end_date'] === null || $link['end_date'] >= $entryDate;
-                    }));
-                if (count($eligibleLinks) > 1) {
-                    throw new InvalidArgumentException('توجد أكثر من فترة كفالة تغطي تاريخ الإدخال لهذا الكفيل واليتيم. أوقفنا الحفظ حتى تتم مراجعة الفترات التاريخية.');
-                }
-
-                    if ($eligibleLinks && $eligibleLinks[0]['status'] === 'paused') {
-                        throw new InvalidArgumentException('توجد كفالة معلّقة تغطي تاريخ الإدخال لهذا الكفيل واليتيم. راجع حالتها قبل إدخال الشهر.');
-                    }
-
-                    $futureLinks = array_filter($links, static fn(array $link): bool => $link['start_date'] > $entryDate);
-                    if ($eligibleLinks) {
-                        $sponsorshipId = (int) $eligibleLinks[0]['id'];
-                    } else {
-                        if ($futureLinks) {
-                            throw new InvalidArgumentException('تاريخ الإدخال أسبق من بداية الكفالة الحالية، ولا يوجد سجل تاريخي يغطي هذا التاريخ. راجع تاريخ الانضمام والمغادرة قبل الحفظ.');
-                        }
-                        // Create a distinct episode only when no recorded relationship covers this date.
-                        $insertSponsorshipStmt->execute([$sponsorId, $orphanId, $entryDate]);
-                        $sponsorshipId = (int) $pdo->lastInsertId();
-                    }
-
-                    $monthlyStmt->execute([$sponsorshipId, $sponsorId, $orphanId, $month, $entryDate, $amount, $services, $enteredBy ?: null, $supervisor ?: null, $notes ?: null]);
-                    $insertedOrphans++;
-                }
-
-                $orphanDonations = $orphan['donations'] ?? [];
-                if (!is_array($orphanDonations)) {
-                    throw new InvalidArgumentException('تفاصيل التبرعات الأخرى لليتيم غير صالحة.');
-                }
-                foreach ($orphanDonations as $donation) {
-                    if (!is_array($donation)) {
-                        throw new InvalidArgumentException('تفاصيل التبرعات الأخرى لليتيم غير صالحة.');
-                    }
-                    $type = trim((string) ($donation['type'] ?? ''));
-                    $rawAmount = trim((string) ($donation['amount'] ?? ''));
-                    if ($type === '' && $rawAmount === '') {
-                        continue;
-                    }
-                    $donationAmount = filter_var($rawAmount, FILTER_VALIDATE_INT);
-                    if ($type === '' || $donationAmount === false || $donationAmount < 0) {
-                        throw new InvalidArgumentException('راجع نوع وقيمة التبرع الآخر لكل يتيم.');
-                    }
-                    // Treat a re-imported identical donation line as the same source item.
-                    // Count occurrences so genuinely repeated lines in one source message are retained.
-                    $donationKey = hash('sha256', implode("\\0", [$sponsorshipId, $month, $entryDate, $type, (string) $donationAmount]));
-                    $donationOccurrences[$donationKey] = ($donationOccurrences[$donationKey] ?? 0) + 1;
-                    $existingDonationCountStmt->execute([$sponsorId, $sponsorshipId, $month, $entryDate, $type, $donationAmount]);
-                    $existingDonationCount = (int) $existingDonationCountStmt->fetchColumn();
-                    if ($donationOccurrences[$donationKey] > $existingDonationCount) {
-                        $donationStmt->execute([$sponsorId, $sponsorshipId, $month, $entryDate, $type, $donationAmount, $enteredBy ?: null]);
-                    }
-                }
-            }
-        }
-
-        $syncSponsorStatus = $pdo->prepare(
-            "UPDATE mde_sponsors AS sponsor
-             SET is_active = CASE WHEN EXISTS (
-                SELECT 1 FROM mde_sponsorships AS rel
-                WHERE rel.sponsor_id = sponsor.id AND rel.status = 'active'
-             ) THEN 1 ELSE 0 END
-             WHERE sponsor.id = ?"
-        );
-        $syncSponsorStatus->execute([$sponsorId]);
-
         $pdo->commit();
-        if ($insertedOrphans === 0 && $skippedOrphans > 0) {
-            mde_flash('info', 'لم تتم إضافة صفوف مالية جديدة: تم التعرف على ' . $skippedOrphans . ' تخصيصاً مطابقاً موجوداً بالفعل وتخطيه، لذلك لم تتغير إجماليات التقرير.');
-        } elseif ($skippedOrphans > 0) {
-            mde_flash('success', 'تمت إضافة ' . $insertedOrphans . ' تخصيصات جديدة وتخطي ' . $skippedOrphans . ' تخصيصات مطابقة موجودة مسبقاً. لم تُكرر المبالغ الموجودة.');
+        // Track the last sponsor in the successfully processed submission.
+        // A fully matching re-entry may insert no monthly rows, so relying only
+        // on MAX(monthly_entry.id) would leave the visible "last saved" label stale.
+        $lastSubmittedRecord = $records[array_key_last($records)] ?? [];
+        $lastSubmittedSponsor = trim((string) ($lastSubmittedRecord['sponsor_name'] ?? ''));
+        if ($lastSubmittedSponsor !== '') {
+            $_SESSION['mde_last_saved_sponsor_name'] = $lastSubmittedSponsor;
+        }
+        if ($inserted === 0 && $skipped > 0) {
+            mde_flash('info', 'لم تتم إضافة صفوف مالية جديدة: تم التعرف على ' . $skipped . ' تخصيصاً مطابقاً موجوداً بالفعل وتخطيه.');
+        } elseif ($skipped > 0) {
+            mde_flash('success', 'تم حفظ الدفعة: إضافة ' . $inserted . ' تخصيصات جديدة وتخطي ' . $skipped . ' تخصيصات مطابقة موجودة مسبقاً.');
         } else {
-            mde_flash('success', 'تم حفظ ' . $insertedOrphans . ' تخصيصات شهرية جديدة بنجاح.');
+            mde_flash('success', 'تم حفظ ' . count($records) . ' كفلاء و' . $inserted . ' تخصيصات شهرية بنجاح في عملية واحدة.');
         }
         mde_redirect('entry', ['whatsapp_saved' => '1']);
     } catch (Throwable $exception) {
@@ -300,56 +73,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $lastSavedSponsorName = $pdo->query(
-    'SELECT sp.sponsor_name
-     FROM mde_monthly_sponsorship_entries me
-     INNER JOIN mde_sponsorships ss ON ss.id = me.sponsorship_id
-     INNER JOIN mde_sponsors sp ON sp.id = ss.sponsor_id
-     ORDER BY me.id DESC
+    'SELECT sponsor_name
+     FROM mde_sponsors
+     ORDER BY id DESC
      LIMIT 1'
 )->fetchColumn();
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
- <h1 class="h3 mb-0">إدخال كفالة جديدة</h1><span class="badge text-bg-secondary">المبالغ بالجنيه السوداني</span>
-</div>
-<?php if ($error): ?><div class="alert alert-danger"><?= mde_h($error) ?></div><?php endif; ?>
-<?php $whatsappImportProfile = 'entry'; require __DIR__ . '/../includes/whatsapp_import.php'; ?>
-<form method="post" id="entryForm" class="card p-2 p-md-3">
-<input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
-<div id="entryDuplicateWarning" class="alert alert-warning border-warning border-2 py-2 mb-2" role="status" aria-live="polite" hidden></div>
-<?php if (is_string($lastSavedSponsorName) && trim($lastSavedSponsorName) !== ''): ?>
-<div class="alert alert-danger border-danger border-2 py-2 px-3 mb-2 fw-bold text-center" role="status" aria-live="polite">
- <span>آخر كفيل جديد تم تسجيله:</span>
- <span class="fs-5"><?= mde_h($lastSavedSponsorName) ?></span>
-</div>
-<?php endif; ?>
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
- <h2 class="h5 mb-0">سجل الكفالة — كفيل ← أم ← يتيم</h2>
- <div class="d-flex gap-2 flex-wrap">
-  <span class="badge text-bg-light border">كفيل واحد لكل عملية إدخال</span>
-  <button type="button" class="btn btn-outline-success btn-sm" id="addFamily">إضافة أم</button>
+<link rel="stylesheet" href="assets/css/entry.css?v=<?= (int) @filemtime(__DIR__ . '/../assets/css/entry.css') ?>">
+<div class="entry-page">
+<header class="entry-head">
+ <div>
+  <h1 class="entry-title">إدخال كفالة جديدة</h1>
+  <p class="entry-subtitle">الصق رسالة واتساب أو أدخل الكفيل يدوياً، راجع البيانات، ثم احفظ.</p>
  </div>
+ <div class="entry-head-meta">
+  <?php if (is_string($lastSavedSponsorName) && trim($lastSavedSponsorName) !== ''): ?>
+  <div class="last-sponsor-chip" role="status" aria-live="polite">
+   <span class="last-sponsor-label">آخر كفيل جديد تم تسجيله</span>
+   <span class="last-sponsor-name"><?= mde_h($lastSavedSponsorName) ?></span>
+  </div>
+  <?php endif; ?>
+  <span class="currency-chip">المبالغ بالجنيه السوداني</span>
+ </div>
+</header>
+<?php if ($error): ?><div class="alert alert-danger entry-error"><strong>لم يتم الحفظ:</strong> <?= mde_h($error) ?></div><?php endif; ?>
+<?php $whatsappImportProfile = 'entry'; require __DIR__ . '/../includes/whatsapp_import.php'; ?>
+<section class="batch-banner" id="whatsappBatchEditor" hidden>
+ <div><strong>وضع الدفعة</strong> <span>راجع كل كفيل في صفه الخاص؛ يتم حفظ جميع الكفلاء معاً أو لا يُحفظ أي منهم.</span></div>
+ <div class="d-flex gap-2"><button type="button" class="btn btn-outline-secondary btn-sm" id="whatsappBatchCancel">العودة للإدخال الفردي</button><button type="submit" class="btn btn-success btn-sm px-3" id="whatsappBatchSave">حفظ جميع الكفلاء معاً</button></div>
+</section>
+<form method="post" id="entryForm" class="entry-card">
+<input type="hidden" name="_csrf" value="<?= mde_h(mde_csrf_token()) ?>">
+<input type="hidden" name="batch_records" id="whatsappBatchPayload" value="">
+<div id="entryDuplicateWarning" class="alert alert-warning border-warning border-2 py-2 mb-2" role="status" aria-live="polite" hidden></div>
+<div class="register-head">
+ <h2 class="register-title">سجل الكفالة <span>كفيل ← أم ← يتيم</span></h2>
+ <button type="button" class="btn btn-outline-success btn-sm" id="addFamily">+ إضافة أم</button>
 </div>
 
 <div class="entry-register-wrap">
 <table class="entry-register" id="entryRegister">
- <colgroup><col style="width:2.5%"><col style="width:12.5%"><col style="width:7.5%"><col style="width:8.5%"><col style="width:10.5%"><col style="width:14%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:14%"><col style="width:9%"><col style="width:8.5%"></colgroup>
+ <colgroup><col style="width:2.5%"><col style="width:12.5%"><col style="width:7%"><col style="width:8%"><col style="width:8%"><col style="width:10.5%"><col style="width:12%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:9.5%"><col style="width:8.5%"><col style="width:8.5%"></colgroup>
  <thead>
   <tr>
-   <th class="h-sponsor">#</th><th class="h-sponsor">الكفيل</th><th class="h-sponsor">الملف / النوع</th><th class="h-sponsor">تاريخ الانضمام</th>
+   <th class="h-sponsor">#</th><th class="h-sponsor">الكفيل</th><th class="h-sponsor">الملف / النوع</th><th class="h-sponsor">تاريخ الانضمام</th><th class="h-sponsor h-return">تاريخ الرجوع / عدد الأمهات <small>للكفيل العائد فقط</small></th>
    <th class="h-mother">الأم</th>
    <th class="h-orphan">اليتيم</th><th class="h-orphan">الكفالة</th><th class="h-orphan">الخدمات</th><th class="h-orphan">تبرعات أخرى (لليتيم)</th>
    <th class="h-sponsor">بواسطة / المشرف</th><th class="h-sponsor">ملاحظات</th>
   </tr>
  </thead>
  <tbody id="families"></tbody>
- <tfoot><tr class="table-success fw-bold"><th colspan="6" class="text-end">الإجمالي</th><th class="text-center" id="entryTotalSponsorship">0</th><th class="text-center" id="entryTotalServices">0</th><th colspan="3"></th></tr></tfoot>
+ <tfoot><tr class="table-success fw-bold"><th colspan="7" class="text-end">الإجمالي</th><th class="text-center" id="entryTotalSponsorship">0</th><th class="text-center" id="entryTotalServices">0</th><th colspan="3"></th></tr></tfoot>
 </table>
 </div>
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 my-2">
-
- <button type="button" class="btn btn-outline-success btn-sm" id="addFamilyBottom">إضافة أم أخرى</button>
+<div class="register-foot">
+ <button type="button" class="btn btn-link btn-sm" id="addFamilyBottom">+ إضافة أم أخرى</button>
 </div>
 
 <div class="totals-bar" id="totalsBar">
@@ -357,31 +137,35 @@ $lastSavedSponsorName = $pdo->query(
  <div class="totals-field"><label class="form-label" for="expectedServices">إجمالي الخدمات الوارد</label><input type="number" min="0" step="1" class="form-control form-control-sm" id="expectedServices" name="expected_services_total" placeholder="اختياري"></div>
  <div class="totals-actual"><div class="small text-secondary">الموزع حالياً</div><div class="fw-bold">الكفالة: <span id="actualSponsorship">0</span> · الخدمات: <span id="actualServices">0</span></div></div>
  <div class="totals-status" id="amountCheck" aria-live="polite">يمكنك ترك الإجماليين فارغين إذا لم يرد إجمالي مشترك في المصدر.</div>
- <button class="btn btn-success px-4" type="submit">حفظ البيانات</button>
+ <button class="btn btn-success px-4 totals-save" type="submit">حفظ البيانات</button>
 </div>
 </form>
+</div>
 
 <template id="sponsorCellsTemplate">
  <table><tbody><tr>
- <td class="sponsor-span-cell seq-cell"><span class="fw-bold" title="يُحدَّد الرقم التسلسلي في التقرير الشهري">—</span></td>
+ <td class="sponsor-span-cell seq-cell"><span class="seq-badge" title="يُحدَّد الرقم التسلسلي في التقرير الشهري">1</span></td>
  <td class="sponsor-span-cell">
-  <input class="form-control form-control-sm" name="sponsor_name" id="sponsorName" maxlength="255" placeholder="اسم الكفيل" aria-label="اسم الكفيل" required>
-  <div class="form-text">اكتب اسم الكفيل مباشرة. إذا كان الاسم مسجلاً لأكثر من كفيل، أدخل رقم الملف لتمييز السجل الصحيح.</div>
+  <input class="form-control form-control-sm" name="sponsor_name" id="sponsorName" maxlength="255" placeholder="اسم الكفيل" aria-label="اسم الكفيل" title="إذا كان الاسم مسجلاً لأكثر من كفيل، أدخل رقم الملف لتمييز السجل الصحيح." required>
  </td>
  <td class="sponsor-span-cell">
   <input class="form-control form-control-sm mb-1" name="file_number" id="fileNumber" maxlength="100" placeholder="رقم الملف" aria-label="رقم الملف (إن وجد)">
-  <select class="form-select form-select-sm" name="sponsor_type" id="sponsorType" aria-label="نوع الكفيل"><option value="">تلقائي للكفيل المسجل</option><option value="individual">فردي</option><option value="tree">🌳 شجرة</option></select>
+  <select class="form-select form-select-sm" name="sponsor_type" id="sponsorType" aria-label="نوع الكفيل"><option value="" title="تلقائي للكفيل المسجل">تلقائي</option><option value="individual">فردي</option><option value="tree">🌳 شجرة</option></select>
  </td>
  <td class="sponsor-span-cell"><input type="date" class="form-control form-control-sm date-input" name="entry_date" id="entryDate" aria-label="تاريخ الانضمام" required value="<?= date('Y-m-d') ?>"></td>
+ <td class="sponsor-span-cell return-cell" title="اتركهما فارغين للكفيل الجديد. للكفيل العائد أدخل التاريخ والعدد معاً.">
+  <label class="cell-field"><span>تاريخ الرجوع</span><input type="date" class="form-control form-control-sm date-input" name="return_date" id="returnDate" value="" aria-label="تاريخ الرجوع"></label>
+  <label class="cell-field"><span>عدد الأمهات</span><input type="number" min="1" max="65535" step="1" class="form-control form-control-sm" name="mothers_count" id="mothersCount" value="" placeholder="—" aria-label="عدد الأمهات عند الرجوع"></label>
+ </td>
  <td class="sponsor-span-cell">
   <div class="personnel-option-editor" data-personnel-role="operator">
    <?php mde_person_dropdown('enteredBy', 'entered_by', $mdeEnteredByOptions, 'بواسطة', '', true); ?>
-   <div class="input-group input-group-sm mt-1"><input type="text" class="form-control" maxlength="190" placeholder="إضافة اسم موظف" aria-label="اسم موظف جديد" data-personnel-new-input><button type="button" class="btn btn-outline-primary" data-personnel-add>إضافة</button></div>
+   <details class="personnel-add"><summary>+ اسم جديد</summary><div class="input-group input-group-sm mt-1"><input type="text" class="form-control" maxlength="190" placeholder="إضافة اسم موظف" aria-label="اسم موظف جديد" data-personnel-new-input><button type="button" class="btn btn-outline-primary" data-personnel-add>إضافة</button></div></details>
    <div class="small text-muted" data-personnel-status aria-live="polite"></div>
   </div>
   <div class="personnel-option-editor mt-1" data-personnel-role="supervisor">
    <?php mde_person_dropdown('supervisorName', 'supervisor_name', $mdeSupervisorOptions, 'المشرف', '', true); ?>
-   <div class="input-group input-group-sm mt-1"><input type="text" class="form-control" maxlength="190" placeholder="إضافة اسم مشرف" aria-label="اسم مشرف جديد" data-personnel-new-input><button type="button" class="btn btn-outline-primary" data-personnel-add>إضافة</button></div>
+   <details class="personnel-add"><summary>+ اسم جديد</summary><div class="input-group input-group-sm mt-1"><input type="text" class="form-control" maxlength="190" placeholder="إضافة اسم مشرف" aria-label="اسم مشرف جديد" data-personnel-new-input><button type="button" class="btn btn-outline-primary" data-personnel-add>إضافة</button></div></details>
    <div class="small text-muted" data-personnel-status aria-live="polite"></div>
   </div>
  </td>
